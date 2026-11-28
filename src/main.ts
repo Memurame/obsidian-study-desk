@@ -4,7 +4,17 @@ import * as path from "path";
 import * as XLSX from "xlsx";
 import { OfficeView, VIEW_TYPE_OFFICE } from "./view";
 import { Converter } from "./converter";
-import { buildPrompt, ClaudeRunner, EFFORTS, extractPdfText, makeJobDir, MODELS } from "./claude";
+import { buildPrompt, buildSnipPrompt, ClaudeRunner, EFFORTS, extractPdfText, makeJobDir, MODELS } from "./claude";
+import { renderRegion, selectRegion } from "./snip";
+
+/** generateMarkdownLink may return an embed ("![[…]]") for attachments – we want a normal link. */
+function plainLink(link: string): string {
+	return link.startsWith("!") ? link.slice(1) : link;
+}
+
+function metaLine(model: string, effort: string): string {
+	return [model || "Standardmodell", effort ? `Effort: ${effort}` : ""].filter(Boolean).join(", ");
+}
 
 export interface OfficeViewerSettings {
 	sofficePath: string;
@@ -16,6 +26,8 @@ export interface OfficeViewerSettings {
 	claudeEffort: string;
 	claudeStyle: string;
 	noteSuffix: string;
+	snipFolder: string;
+	snipWithContext: boolean;
 }
 
 export const DEFAULT_SETTINGS: OfficeViewerSettings = {
@@ -28,6 +40,8 @@ export const DEFAULT_SETTINGS: OfficeViewerSettings = {
 	claudeEffort: "",
 	claudeStyle: "",
 	noteSuffix: " – Lösungen",
+	snipFolder: "",
+	snipWithContext: true,
 };
 
 const SOLVABLE = new Set(["pdf", "docx", "doc", "odt", "rtf", "xlsx", "xlsm", "xls", "ods", "csv", "pptx", "ppt", "odp", "txt", "md"]);
@@ -59,7 +73,23 @@ export default class OfficeViewerPlugin extends Plugin {
 				return true;
 			},
 		});
-		// Orange Claude button in Obsidian's own PDF viewer (also works with PDF++)
+		this.addCommand({
+			id: "snip-to-claude",
+			name: "Bildausschnitt an Claude schicken",
+			checkCallback: (checking) => {
+				const office = this.app.workspace.getActiveViewOfType(OfficeView);
+				const leaf = this.app.workspace.getMostRecentLeaf();
+				const pdf = leaf?.view.getViewType() === "pdf" ? leaf.view : null;
+				if (!office?.file && !pdf) return false;
+				if (!checking) {
+					if (office?.file) void office.startSnip();
+					else this.snipInPdfView(pdf);
+				}
+				return true;
+			},
+		});
+
+		// Orange Claude buttons in Obsidian's own PDF viewer (also works with PDF++)
 		const addPdfButtons = () => this.addClaudeButtonToPdfViews();
 		this.app.workspace.onLayoutReady(addPdfButtons);
 		this.registerEvent(this.app.workspace.on("layout-change", addPdfButtons));
@@ -148,6 +178,11 @@ export default class OfficeViewerPlugin extends Plugin {
 			btn.addClass("office-viewer-claude", "office-viewer-claude-action");
 			btn.createSpan({ text: "Aufgaben lösen" });
 			this.pdfButtons.add(btn);
+
+			const snip = view.addAction("scissors", "Bildausschnitt an Claude schicken", () => this.snipInPdfView(view)) as HTMLElement;
+			snip.addClass("office-viewer-claude", "office-viewer-claude-action");
+			snip.createSpan({ text: "Ausschnitt" });
+			this.pdfButtons.add(snip);
 		}
 	}
 
@@ -210,37 +245,10 @@ export default class OfficeViewerPlugin extends Plugin {
 			const answer = await this.claude.run(prompt, job, model, effort, status);
 
 			// 3. Write / append note next to the document
-			const notePath = this.notePathFor(file);
 			const stamp = window.moment().format("DD.MM.YYYY HH:mm");
-			const meta = [model || "Standardmodell", effort ? `Effort: ${effort}` : ""].filter(Boolean).join(", ");
-			const section = `## Lösungen vom ${stamp}${extra.trim() ? ` – ${extra.trim()}` : ""}\n\n*Claude: ${meta}*\n\n${answer}\n`;
-			let note = this.app.vault.getAbstractFileByPath(notePath);
-			if (note instanceof TFile) {
-				await this.app.vault.process(note, (c) => `${c.trimEnd()}\n\n---\n\n${section}`);
-			} else {
-				const link = this.app.fileManager.generateMarkdownLink(file, notePath);
-				const content = [
-					"---",
-					`quelle: "[[${file.path}]]"`,
-					"tags: [loesungen]",
-					"---",
-					"",
-					`# Lösungen: ${file.basename}`,
-					"",
-					`Dokument: ${link}`,
-					"",
-					`> [!warning] Von Claude erstellt – bitte selbst prüfen.`,
-					"",
-					section,
-				].join("\n");
-				note = await this.app.vault.create(notePath, content);
-			}
-
+			const section = `## Lösungen vom ${stamp}${extra.trim() ? ` – ${extra.trim()}` : ""}\n\n*Claude: ${metaLine(model, effort)}*\n\n${answer}\n`;
 			notice.hide();
-			new Notice(`✅ Lösungen gespeichert in „${notePath}"`, 6000);
-			// Open the note next to the document
-			const leaf = this.app.workspace.getLeaf("split", "vertical");
-			await leaf.openFile(note as TFile);
+			await this.appendToNote(file, section);
 		} catch (e) {
 			notice.hide();
 			console.error("Office Viewer / Claude:", e);
@@ -249,6 +257,150 @@ export default class OfficeViewerPlugin extends Plugin {
 			this.busy.delete(file.path);
 			fs.rm(job, { recursive: true, force: true }).catch(() => undefined);
 		}
+	}
+
+	/** Appends a section to "<doc> – Lösungen.md" (creates it if needed) and opens it beside the document. */
+	async appendToNote(file: TFile, section: string) {
+		const notePath = this.notePathFor(file);
+		let note = this.app.vault.getAbstractFileByPath(notePath);
+		if (note instanceof TFile) {
+			await this.app.vault.process(note, (c) => `${c.trimEnd()}\n\n---\n\n${section}`);
+		} else {
+			const link = plainLink(this.app.fileManager.generateMarkdownLink(file, notePath));
+			const content = [
+				"---",
+				`quelle: "[[${file.path}]]"`,
+				"tags: [loesungen]",
+				"---",
+				"",
+				`# Lösungen: ${file.basename}`,
+				"",
+				`Dokument: ${link}`,
+				"",
+				`> [!warning] Von Claude erstellt – bitte selbst prüfen.`,
+				"",
+				section,
+			].join("\n");
+			note = await this.app.vault.create(notePath, content);
+		}
+		new Notice(`✅ Gespeichert in „${notePath}"`, 6000);
+
+		// Reuse an already open tab of the note, otherwise open it beside the document
+		const existing = this.app.workspace.getLeavesOfType("markdown").find((l) => (l.view as any).file?.path === notePath);
+		if (existing) {
+			this.app.workspace.revealLeaf(existing);
+			return;
+		}
+		const leaf = this.app.workspace.getLeaf("split", "vertical");
+		await leaf.openFile(note as TFile);
+	}
+
+	// ------------------------------------------------------------ Snippet → Claude
+
+	/**
+	 * Lets the user select a region on the pages in `root`, renders it sharply from
+	 * the PDF, asks for instructions and sends the image to Claude.
+	 */
+	async snipAndAsk(
+		file: TFile,
+		root: HTMLElement,
+		pageEls: () => HTMLElement[],
+		pageNum: (el: HTMLElement) => number,
+		getPdf: () => Promise<Uint8Array>,
+		boundsOf?: (el: HTMLElement) => DOMRect
+	) {
+		const region = await selectRegion(root, pageEls, pageNum, boundsOf);
+		if (!region) return;
+		let rendered: { png: ArrayBuffer; pageText: string };
+		try {
+			rendered = await renderRegion(await getPdf(), region);
+		} catch (e) {
+			new Notice(`❌ Ausschnitt konnte nicht erstellt werden: ${e instanceof Error ? e.message : e}`);
+			return;
+		}
+		new SnipModal(this.app, rendered.png, region.page, this.settings, (o) =>
+			void this.solveSnippet(file, region.page, rendered, o)
+		).open();
+	}
+
+	private async solveSnippet(
+		file: TFile,
+		page: number,
+		r: { png: ArrayBuffer; pageText: string },
+		o: { instruction: string; model: string; effort: string; withContext: boolean }
+	) {
+		const notice = new Notice("🤖 Claude schaut sich den Ausschnitt an …", 0);
+		const status = (s: string) => notice.setMessage(`🤖 Claude schaut sich den Ausschnitt an (Seite ${page}) … ${s}`);
+		const job = await makeJobDir(path.join(this.converter.cacheDir, "jobs"));
+		try {
+			await fs.writeFile(path.join(job, "ausschnitt.png"), Buffer.from(r.png));
+			const prompt = buildSnipPrompt({
+				docName: file.name,
+				page,
+				pageText: o.withContext ? r.pageText : "",
+				instruction: o.instruction,
+				style: this.settings.claudeStyle,
+			});
+			const answer = await this.claude.run(prompt, job, o.model, o.effort, status);
+
+			// Save the snippet image into the vault so the note shows what was asked
+			const notePath = this.notePathFor(file);
+			const imgName = `${file.basename} S${page} Ausschnitt ${window.moment().format("YYYYMMDD-HHmmss")}.png`.replace(/[\\/:*?"<>|#^[\]]/g, "-");
+			const imgPath = await this.snipImagePath(imgName, notePath);
+			const img = await this.app.vault.createBinary(imgPath, r.png);
+			const embed = this.app.fileManager.generateMarkdownLink(img, notePath);
+
+			const stamp = window.moment().format("DD.MM.YYYY HH:mm");
+			const pageLink = plainLink(this.app.fileManager.generateMarkdownLink(file, notePath, file.extension === "pdf" ? `#page=${page}` : "", `Seite ${page}`));
+			const section = [
+				`## Ausschnitt ${pageLink} – ${stamp}`,
+				"",
+				`*Claude: ${metaLine(o.model, o.effort)}*`,
+				"",
+				`!${embed.startsWith("!") ? embed.slice(1) : embed}`,
+				"",
+				`> **Auftrag:** ${(o.instruction.trim() || "Löse die Aufgabe in diesem Ausschnitt.").replace(/\n/g, " ")}`,
+				"",
+				answer,
+				"",
+			].join("\n");
+			notice.hide();
+			await this.appendToNote(file, section);
+		} catch (e) {
+			notice.hide();
+			console.error("Office Viewer / Claude snippet:", e);
+			new Notice(`❌ Claude-Fehler: ${e instanceof Error ? e.message.slice(0, 400) : e}`, 15000);
+		} finally {
+			fs.rm(job, { recursive: true, force: true }).catch(() => undefined);
+		}
+	}
+
+	private async snipImagePath(name: string, notePath: string): Promise<string> {
+		const folder = this.settings.snipFolder.trim().replace(/^\/+|\/+$/g, "");
+		if (!folder) return this.app.fileManager.getAvailablePathForAttachment(name, notePath);
+		if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
+		let p = normalizePath(`${folder}/${name}`);
+		for (let i = 1; this.app.vault.getAbstractFileByPath(p); i++) p = normalizePath(`${folder}/${name.replace(/\.png$/, ` ${i}.png`)}`);
+		return p;
+	}
+
+	/** Snip inside Obsidian's own PDF viewer. */
+	snipInPdfView(view: any) {
+		const file = view?.file as TFile | undefined;
+		const root: HTMLElement | null = view?.containerEl?.querySelector(".pdf-viewer-container") ?? view?.contentEl ?? null;
+		if (!file || !root) {
+			new Notice("Kein PDF geöffnet.");
+			return;
+		}
+		void this.snipAndAsk(
+			file,
+			root,
+			() => Array.from(root.querySelectorAll<HTMLElement>(".page[data-page-number]")),
+			(el) => Number(el.dataset.pageNumber),
+			async () => new Uint8Array(await this.app.vault.readBinary(file)),
+			// The canvas wrapper is the exact page area (without the page border)
+			(el) => (el.querySelector(".canvasWrapper") ?? el).getBoundingClientRect()
+		);
 	}
 
 	extensionList(): string[] {
@@ -416,6 +568,28 @@ class OfficeViewerSettingTab extends PluginSettingTab {
 				})
 			);
 
+		new Setting(containerEl)
+			.setName("Ordner für Ausschnitt-Bilder")
+			.setDesc("Leer = Obsidians Einstellung für Anhänge (Dateien & Links → Speicherort für Anhänge). Z.B. „00_Images“.")
+			.addText((t) =>
+				t
+					.setPlaceholder("00_Images")
+					.setValue(this.plugin.settings.snipFolder)
+					.onChange(async (v) => {
+						this.plugin.settings.snipFolder = v.trim();
+						await this.plugin.saveSettings();
+					})
+			);
+		new Setting(containerEl)
+			.setName("Seitentext als Kontext mitschicken")
+			.setDesc("Bei Ausschnitten zusätzlich den Text der ganzen Seite an Claude geben (hilft beim Verständnis). Pro Anfrage änderbar.")
+			.addToggle((t) =>
+				t.setValue(this.plugin.settings.snipWithContext).onChange(async (v) => {
+					this.plugin.settings.snipWithContext = v;
+					await this.plugin.saveSettings();
+				})
+			);
+
 		containerEl.createEl("h3", { text: "Sonstiges" });
 		new Setting(containerEl)
 			.setName("Cache")
@@ -490,6 +664,82 @@ class SolveModal extends Modal {
 		});
 	}
 	onClose() {
+		this.contentEl.empty();
+	}
+}
+
+interface SnipOptions {
+	instruction: string;
+	model: string;
+	effort: string;
+	withContext: boolean;
+}
+
+class SnipModal extends Modal {
+	private url = "";
+	constructor(
+		app: App,
+		private png: ArrayBuffer,
+		private page: number,
+		private settings: OfficeViewerSettings,
+		private onSubmit: (o: SnipOptions) => void
+	) {
+		super(app);
+	}
+	onOpen() {
+		const { contentEl } = this;
+		this.setTitle(`Ausschnitt von Seite ${this.page} an Claude schicken`);
+		this.url = URL.createObjectURL(new Blob([this.png], { type: "image/png" }));
+		contentEl.createEl("img", { cls: "office-viewer-snip-preview", attr: { src: this.url } });
+
+		const o: SnipOptions = {
+			instruction: "",
+			model: this.settings.claudeModel,
+			effort: this.settings.claudeEffort,
+			withContext: this.settings.snipWithContext,
+		};
+		const submit = () => {
+			this.close();
+			this.onSubmit(o);
+		};
+
+		const ta = contentEl.createEl("textarea", {
+			cls: "office-viewer-snip-question",
+			attr: { placeholder: "Was soll Claude damit machen? (leer = „Löse die Aufgabe in diesem Ausschnitt.“)", rows: "3" },
+		});
+		ta.addEventListener("input", () => (o.instruction = ta.value));
+		ta.addEventListener("keydown", (e) => {
+			if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+				e.preventDefault();
+				submit();
+			}
+		});
+		window.setTimeout(() => ta.focus(), 10);
+
+		new Setting(contentEl).setName("Modell").addDropdown((d) =>
+			d
+				.addOptions(withCurrent(MODELS, o.model))
+				.setValue(o.model)
+				.onChange((v) => (o.model = v))
+		);
+		new Setting(contentEl).setName("Komplexität").addDropdown((d) =>
+			d
+				.addOptions(EFFORTS)
+				.setValue(o.effort)
+				.onChange((v) => (o.effort = v))
+		);
+		new Setting(contentEl)
+			.setName("Seitentext als Kontext mitschicken")
+			.addToggle((t) => t.setValue(o.withContext).onChange((v) => (o.withContext = v)));
+		new Setting(contentEl)
+			.setDesc("Strg + Enter zum Senden")
+			.addButton((b) => {
+				b.setButtonText("An Claude schicken").onClick(submit);
+				b.buttonEl.addClass("office-viewer-claude");
+			});
+	}
+	onClose() {
+		URL.revokeObjectURL(this.url);
 		this.contentEl.empty();
 	}
 }

@@ -149,6 +149,33 @@ export async function makeJobDir(base: string): Promise<string> {
 	return fs.mkdtemp(path.join(base, "claude-"));
 }
 
+export function buildSnipPrompt(opts: { docName: string; page: number; pageText: string; instruction: string; style: string }): string {
+	return [
+		`Im aktuellen Ordner liegt ./ausschnitt.png – ein Bildausschnitt aus Seite ${opts.page} des Dokuments "${opts.docName}".`,
+		`Lies das Bild ZUERST mit dem Read-Werkzeug.`,
+		``,
+		`Auftrag des Nutzers: ${opts.instruction.trim() || "Löse die Aufgabe in diesem Ausschnitt."}`,
+		``,
+		`Regeln für die Antwort:`,
+		`- Antworte in der Sprache des Dokuments (normalerweise Deutsch).`,
+		`- Gib NUR den Markdown-Inhalt für eine Obsidian-Notiz aus – keine Einleitung, keine Rückfragen.`,
+		`- Beziehe dich auf den Inhalt des Ausschnitts. Bei Rechenaufgaben den Lösungsweg Schritt für Schritt, Formeln in LaTeX ($...$ / $$...$$).`,
+		`- Wenn du dir unsicher bist oder etwas im Bild nicht lesbar ist, schreib es ehrlich dazu.`,
+		opts.style.trim() ? `- Zusätzliche Wünsche des Nutzers (immer beachten): ${opts.style.trim()}` : ``,
+		...(opts.pageText.trim()
+			? [
+					``,
+					`Zum Kontext der automatisch extrahierte Text der ganzen Seite ${opts.page} (nur Hintergrund – der Auftrag bezieht sich auf den Ausschnitt):`,
+					`=== SEITENTEXT ===`,
+					opts.pageText.trim(),
+					`=== ENDE ===`,
+			  ]
+			: []),
+	]
+		.filter((l, i, a) => !(l === "" && a[i - 1] === ""))
+		.join("\n");
+}
+
 export function buildPrompt(opts: { docName: string; text: string; hasPdf: boolean; extra: string; style: string }): string {
 	return [
 		`Du bekommst ein Schul-/Lerndokument namens "${opts.docName}". Darin stehen Aufgaben, Fragen bzw. Übungen.`,

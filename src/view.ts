@@ -175,6 +175,10 @@ export class OfficeView extends FileView {
 		setIcon(ai.createSpan({ cls: "office-viewer-btnicon" }), "bot");
 		ai.createSpan({ text: "Aufgaben lösen" });
 		ai.onclick = () => this.file && this.plugin.askAndSolve(this.file);
+		const snip = this.toolbar.createEl("button", { cls: "office-viewer-textbtn office-viewer-claude", attr: { "aria-label": "Bildausschnitt an Claude schicken" } });
+		setIcon(snip.createSpan({ cls: "office-viewer-btnicon" }), "scissors");
+		snip.createSpan({ text: "Ausschnitt" });
+		snip.onclick = () => void this.startSnip();
 		btn("refresh-cw", "Neu laden", () => this.reload());
 		btn("external-link", "In externer App öffnen", () => this.openExternally());
 	}
@@ -197,6 +201,41 @@ export class OfficeView extends FileView {
 		require("electron").shell.openPath(abs);
 	}
 
+	private currentPdfPath: string | null = null;
+
+	/**
+	 * Select a region and send it to Claude. Needs the page view; Excel and the
+	 * flow-text view switch to it temporarily and switch back afterwards.
+	 */
+	async startSnip() {
+		const file = this.file;
+		if (!file) return;
+		const prevMode = this.mode;
+		if (this.mode !== "pdf" || !this.currentPdfPath) {
+			new Notice("Für Ausschnitte wird kurz in die Seitenansicht gewechselt …", 3000);
+			this.mode = "pdf";
+			this.updateModeBtn();
+			await this.render();
+		}
+		const pdfPath = this.currentPdfPath;
+		if (!pdfPath || this.file !== file) return;
+		try {
+			await this.plugin.snipAndAsk(
+				file,
+				this.body,
+				() => Array.from(this.body.querySelectorAll<HTMLElement>(".office-viewer-page")),
+				(el) => Number(el.dataset.page),
+				async () => new Uint8Array(await fs.readFile(pdfPath))
+			);
+		} finally {
+			if (prevMode !== "pdf" && this.file === file) {
+				this.mode = prevMode;
+				this.updateModeBtn();
+				this.reload();
+			}
+		}
+	}
+
 	private absPath(file: TFile): string {
 		const adapter = this.app.vault.adapter;
 		if (!(adapter instanceof FileSystemAdapter)) throw new Error("Nur auf dem Desktop verfügbar.");
@@ -212,6 +251,7 @@ export class OfficeView extends FileView {
 		const stale = () => token !== this.renderToken || this.file !== file;
 
 		this.disposeRender();
+		this.currentPdfPath = null;
 		const scrollTop = this.body.scrollTop;
 		this.body.empty();
 		const loading = this.body.createDiv({ cls: "office-viewer-loading", text: "Lade …" });
@@ -250,6 +290,7 @@ export class OfficeView extends FileView {
 				const buf = await fs.readFile(pdfPath);
 				if (stale()) return;
 				loading.remove();
+				this.currentPdfPath = pdfPath;
 				await this.renderPdf(new Uint8Array(buf), stale);
 			}
 			this.body.scrollTop = scrollTop;
