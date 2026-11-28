@@ -1,0 +1,23 @@
+{
+  "name": "obsidian-office-viewer",
+  "version": "1.4.0",
+  "description": "Obsidian-Plugin: Word, Excel und PowerPoint direkt in Obsidian anzeigen, in LibreOffice bearbeiten und Aufgaben mit Claude Code lösen.",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p . && node esbuild.config.mjs",
+    "install-vault": "npm run build && sh ./install.sh"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "builtin-modules": "^5.5.0",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.14.4",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "docx-preview": "^0.4.1",
+    "jszip": "^3.10.2",
+    "xlsx": "^0.18.5"
+  }
+}
