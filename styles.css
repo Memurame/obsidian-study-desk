@@ -14,7 +14,6 @@
 	flex: 0 0 auto;
 }
 .office-viewer-spacer { flex: 1; }
-.office-viewer-textbtn { font-size: var(--font-ui-smaller); margin-left: 8px; }
 .office-viewer-body {
 	flex: 1 1 auto;
 	overflow: auto;
@@ -144,36 +143,6 @@
 }
 .office-viewer-sheet th.office-viewer-corner { left: 0; z-index: 3; }
 .office-viewer-setting-status { margin-bottom: 1em; padding: 8px; border-radius: 6px; background: var(--background-secondary); }
-.office-viewer-textbtn.mod-cta { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
-.office-viewer-btnicon { display: inline-flex; }
-.office-viewer-btnicon svg { width: 14px; height: 14px; }
-
-/* Claude orange */
-.office-viewer-textbtn.office-viewer-claude { display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; }
-button.office-viewer-claude {
-	background-color: #D97757 !important;
-	color: #fff !important;
-	border: none;
-	box-shadow: none;
-}
-button.office-viewer-claude:hover { background-color: #C4633F !important; }
-button.office-viewer-claude svg { color: #fff; }
-/* Claude button in the header of Obsidian's PDF view */
-.view-actions .office-viewer-claude-action {
-	background-color: #D97757 !important;
-	color: #fff !important;
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	width: auto !important;
-	padding: 2px 10px !important;
-	border-radius: var(--radius-s);
-	font-size: var(--font-ui-small);
-	margin-right: 6px;
-	order: -1;
-}
-.view-actions .office-viewer-claude-action:hover { background-color: #C4633F !important; }
-.view-actions .office-viewer-claude-action svg { color: #fff !important; }
 
 /* Snipping (region selection) */
 .office-viewer-snip-overlay {
@@ -218,3 +187,29 @@ button.office-viewer-claude svg { color: #fff; }
 	margin-bottom: 8px;
 }
 .office-viewer-modal-error { color: var(--text-error); font-size: var(--font-ui-small); min-height: 1em; }
+
+/* Claude buttons: compact orange icon buttons (toolbar, PDF header, modal button) */
+.office-viewer-claude {
+	background-color: #D97757 !important;
+	color: #fff !important;
+	border: none;
+	box-shadow: none;
+}
+.office-viewer-claude:hover { background-color: #C4633F !important; }
+.office-viewer-claude svg { color: #fff !important; }
+.office-viewer-toolbar .office-viewer-claude,
+.view-actions .office-viewer-claude-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 4px !important;
+	margin: 0 2px;
+	border-radius: var(--radius-s);
+}
+.view-actions .office-viewer-claude-action { order: -1; }
+.office-viewer-divider {
+	width: 1px;
+	height: 18px;
+	margin: 0 6px;
+	background: var(--background-modifier-border);
+}
