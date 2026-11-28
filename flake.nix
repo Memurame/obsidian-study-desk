@@ -1,5 +1,5 @@
 {
-  description = "Obsidian Office Viewer – Entwicklungsumgebung";
+  description = "Obsidian Study Desk – Entwicklungsumgebung";
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   outputs = { nixpkgs, ... }:
     let

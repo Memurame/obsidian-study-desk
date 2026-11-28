@@ -143,7 +143,7 @@ export class NoteWriter {
 			try {
 				await this.linkInDailyNote(file, dayNote, date, allPages);
 			} catch (e) {
-				console.warn("Office Viewer: daily note link failed", e);
+				console.warn("Study Desk: daily note link failed", e);
 			}
 		}
 		return dayNote;

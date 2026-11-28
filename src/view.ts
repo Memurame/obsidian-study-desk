@@ -119,7 +119,7 @@ export class OfficeView extends FileView {
 			});
 			this.unwatch = () => watcher.close();
 		} catch (e) {
-			console.debug("Office Viewer: fs.watch unavailable", e);
+			console.debug("Study Desk: fs.watch unavailable", e);
 		}
 	}
 
@@ -129,7 +129,7 @@ export class OfficeView extends FileView {
 			await this.plugin.converter.openForEditing(this.absPath(this.file));
 			new Notice("Wird in LibreOffice geöffnet … Nach dem Speichern aktualisiert sich die Ansicht hier automatisch.", 6000);
 		} catch (e) {
-			new Notice(`Office Viewer: ${e instanceof Error ? e.message : e}`);
+			new Notice(`Study Desk: ${e instanceof Error ? e.message : e}`);
 		}
 	}
 
@@ -303,7 +303,7 @@ export class OfficeView extends FileView {
 			this.body.scrollTop = scrollTop;
 		} catch (e) {
 			if (stale()) return;
-			console.error("Office Viewer:", e);
+			console.error("Study Desk:", e);
 			this.body.empty();
 			const err = this.body.createDiv({ cls: "office-viewer-error" });
 			err.createEl("h3", { text: "Datei konnte nicht angezeigt werden" });
@@ -378,7 +378,7 @@ export class OfficeView extends FileView {
 					await pdfjs.renderTextLayer({ textContentSource: textContent, container: textDiv, viewport: vp, textDivs: [] }).promise;
 				}
 			} catch (e) {
-				console.debug("Office Viewer: text layer unavailable", e);
+				console.debug("Study Desk: text layer unavailable", e);
 			}
 		};
 

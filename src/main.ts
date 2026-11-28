@@ -152,7 +152,7 @@ export default class OfficeViewerPlugin extends Plugin {
 		}
 		if (this.skipped.length) {
 			new Notice(
-				`Office Viewer: ".${this.skipped.join(", .")}" wird schon von einem anderen Plugin geöffnet und wurde übersprungen.`,
+				`Study Desk: ".${this.skipped.join(", .")}" wird schon von einem anderen Plugin geöffnet und wurde übersprungen.`,
 				8000
 			);
 		}
@@ -182,7 +182,7 @@ export default class OfficeViewerPlugin extends Plugin {
 			name: "Konvertierungs-Cache leeren",
 			callback: async () => {
 				await this.converter.clearCache();
-				new Notice("Office Viewer: Cache geleert.");
+				new Notice("Study Desk: Cache geleert.");
 			},
 		});
 
@@ -363,7 +363,7 @@ export default class OfficeViewerPlugin extends Plugin {
 			await this.notes.write(file, o.target, { title, pages, body: `*Claude: ${metaLine(o.model, o.effort)}*\n\n${answer}` });
 		} catch (e) {
 			notice.hide();
-			console.error("Office Viewer / Claude:", e);
+			console.error("Study Desk / Claude:", e);
 			new Notice(`❌ Claude-Fehler: ${errMsg(e)}`, 15000);
 		} finally {
 			this.busy.delete(file.path);
@@ -448,7 +448,7 @@ export default class OfficeViewerPlugin extends Plugin {
 			await this.notes.write(file, o.target, { title, pages: [page], body });
 		} catch (e) {
 			notice.hide();
-			console.error("Office Viewer / Claude snippet:", e);
+			console.error("Study Desk / Claude snippet:", e);
 			new Notice(`❌ Claude-Fehler: ${errMsg(e)}`, 15000);
 		} finally {
 			fs.rm(job, { recursive: true, force: true }).catch(() => undefined);
@@ -708,7 +708,7 @@ class OfficeViewerSettingTab extends PluginSettingTab {
 			.addButton((b) =>
 				b.setButtonText("Cache leeren").onClick(async () => {
 					await this.plugin.converter.clearCache();
-					new Notice("Office Viewer: Cache geleert.");
+					new Notice("Study Desk: Cache geleert.");
 				})
 			);
 	}

@@ -19,7 +19,7 @@ export class Converter {
 
 	constructor(private getConfiguredPath: () => string) {
 		const xdg = process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache");
-		this.cacheDir = path.join(xdg, "obsidian-office-viewer");
+		this.cacheDir = path.join(xdg, "obsidian-study-desk");
 		// Separate LibreOffice profile: lets conversion run even while the
 		// LibreOffice GUI is open (otherwise soffice just hands off and exits).
 		this.profileDir = path.join(this.cacheDir, "lo-profile");
@@ -137,7 +137,7 @@ export class Converter {
 		const bin = await this.detect();
 		if (!bin) throw new Error("LibreOffice (soffice) wurde nicht gefunden.");
 		const child = spawn(bin, ["--norestore", srcPath], { detached: true, stdio: "ignore" });
-		child.on("error", (e) => console.error("Office Viewer: LibreOffice start failed", e));
+		child.on("error", (e) => console.error("Study Desk: LibreOffice start failed", e));
 		child.unref();
 	}
 

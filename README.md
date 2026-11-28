@@ -1,4 +1,4 @@
-# Office Viewer für Obsidian
+# Study Desk für Obsidian
 
 Word-, Excel- und PowerPoint-Dateien **direkt in Obsidian** anzeigen – ohne externes Programm. Dazu: Bearbeiten mit LibreOffice (Ansicht aktualisiert sich automatisch) und **Aufgaben im Dokument mit Claude Code lösen** lassen.
 
@@ -15,7 +15,7 @@ Word-, Excel- und PowerPoint-Dateien **direkt in Obsidian** anzeigen – ohne ex
 - **✂️ Ausschnitt**: Bereich auf einer Seite (PDF, Word, PowerPoint, Excel) mit der Maus markieren – nur dieser Bildausschnitt geht an Claude, die Antwort kommt samt Bild in die Lösungs-Notiz.
 - **🤖 Aufgaben lösen**: Claude Code liest das Dokument (nur lesend), löst alle Aufgaben und schreibt die Lösungen in `<Dokument> – Lösungen.md` im selben Ordner, mit Link aufs Dokument. Modell (Fable/Opus/Sonnet/Haiku) und Komplexität (Effort) sind einstellbar – als Standard und pro Anfrage.
 - **📅 Tagesnotizen für Lehrmittel**: Bei großen PDFs (z.B. einem ganzen Lehrmittel) landen Lösungen in einer Notiz pro Unterrichtstag: `<Lehrmittel> – Notizen/2026-11-28 <Lehrmittel>.md`, mit Seitenzahlen in den Eigenschaften, einer `Übersicht.base` (Bases-Tabelle aller Tage) und einem Eintrag in Obsidians Tagesnotiz unter „## Unterricht“. Ziel, Datum und Seitenbereich sind pro Anfrage wählbar; die Wahl wird pro Dokument gemerkt.
-- Konvertierte Dateien werden in `~/.cache/obsidian-office-viewer` gecacht – **nicht im Vault**, damit Sync-Dienste (z.B. Proton Drive) keinen Ballast synchronisieren.
+- Konvertierte Dateien werden in `~/.cache/obsidian-study-desk` gecacht – **nicht im Vault**, damit Sync-Dienste (z.B. Proton Drive) keinen Ballast synchronisieren.
 
 ## Voraussetzungen
 
@@ -38,7 +38,7 @@ npm run build
 ./install.sh ~/Pfad/zum/Vault
 ```
 
-Danach in Obsidian: Einstellungen → Community-Plugins → **Office Viewer** aktivieren (bzw. `Strg+R` nach einem Update).
+Danach in Obsidian: Einstellungen → Community-Plugins → **Study Desk** aktivieren (bzw. `Strg+R` nach einem Update).
 
 ## Datenschutz
 
