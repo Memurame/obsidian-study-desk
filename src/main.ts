@@ -221,10 +221,12 @@ export default class OfficeViewerPlugin extends Plugin {
 				if (f) void this.askAndSolve(f, this.pdfVisiblePage(view) ?? undefined);
 			}) as HTMLElement;
 			btn.addClass("office-viewer-claude", "office-viewer-claude-action");
+			btn.createSpan({ text: "Aufgaben lösen" });
 			this.pdfButtons.add(btn);
 
 			const snip = view.addAction("scissors", "Bildausschnitt an Claude schicken", () => this.snipInPdfView(view)) as HTMLElement;
 			snip.addClass("office-viewer-claude", "office-viewer-claude-action");
+			snip.createSpan({ text: "Ausschnitt" });
 			this.pdfButtons.add(snip);
 		}
 	}

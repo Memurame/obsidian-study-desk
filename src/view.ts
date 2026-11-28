@@ -159,35 +159,35 @@ export class OfficeView extends FileView {
 			btn("maximize-2", "Fensterbreite", () => this.setZoom(1));
 		}
 		if (this.file?.extension === "docx") {
-			this.modeBtn = btn("file-text", "", () => {
+			this.modeBtn = this.toolbar.createEl("button", { cls: "office-viewer-textbtn" });
+			this.updateModeBtn();
+			this.modeBtn.onclick = () => {
 				this.mode = this.mode === "html" ? "pdf" : "html";
 				this.updateModeBtn();
 				this.reload();
-			});
-			this.updateModeBtn();
+			};
 		}
 		this.toolbar.createDiv({ cls: "office-viewer-spacer" });
-
-		// Claude (orange, icon only – tooltip explains)
-		btn("bot", "Aufgaben mit Claude lösen", () => this.file && void this.plugin.askAndSolve(this.file, this.visiblePage() ?? undefined)).addClass(
-			"office-viewer-claude"
-		);
-		btn("scissors", "Bildausschnitt an Claude schicken", () => void this.startSnip()).addClass("office-viewer-claude");
-		this.toolbar.createDiv({ cls: "office-viewer-divider" });
-
-		btn("pencil", "In LibreOffice bearbeiten", () => this.editInLibreOffice());
+		const edit = this.toolbar.createEl("button", { cls: "office-viewer-textbtn mod-cta", attr: { "aria-label": "In LibreOffice bearbeiten" } });
+		setIcon(edit.createSpan({ cls: "office-viewer-btnicon" }), "pencil");
+		edit.createSpan({ text: "Bearbeiten" });
+		edit.onclick = () => this.editInLibreOffice();
+		const ai = this.toolbar.createEl("button", { cls: "office-viewer-textbtn office-viewer-claude", attr: { "aria-label": "Aufgaben mit Claude lösen" } });
+		setIcon(ai.createSpan({ cls: "office-viewer-btnicon" }), "bot");
+		ai.createSpan({ text: "Aufgaben lösen" });
+		ai.onclick = () => this.file && void this.plugin.askAndSolve(this.file, this.visiblePage() ?? undefined);
+		const snip = this.toolbar.createEl("button", { cls: "office-viewer-textbtn office-viewer-claude", attr: { "aria-label": "Bildausschnitt an Claude schicken" } });
+		setIcon(snip.createSpan({ cls: "office-viewer-btnicon" }), "scissors");
+		snip.createSpan({ text: "Ausschnitt" });
+		snip.onclick = () => void this.startSnip();
 		btn("refresh-cw", "Neu laden", () => this.reload());
 		btn("external-link", "In externer App öffnen", () => this.openExternally());
 	}
 
 	private updateModeBtn() {
 		if (!this.modeBtn) return;
-		this.modeBtn.empty();
-		setIcon(this.modeBtn, this.mode === "html" ? "align-left" : "book-open");
-		this.modeBtn.setAttr(
-			"aria-label",
-			this.mode === "html" ? "Ansicht: Fließtext – klicken für Seitenansicht" : "Ansicht: Seiten – klicken für Fließtext"
-		);
+		this.modeBtn.setText(this.mode === "html" ? "Ansicht: Fließtext" : "Ansicht: Seiten");
+		this.modeBtn.setAttr("aria-label", "Zwischen schneller HTML-Ansicht und originalgetreuer Seitenansicht wechseln");
 	}
 
 	private setZoom(z: number) {
