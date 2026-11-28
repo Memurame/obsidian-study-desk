@@ -14,6 +14,7 @@ Word-, Excel- und PowerPoint-Dateien **direkt in Obsidian** anzeigen – ohne ex
 - **✏️ Bearbeiten** öffnet die Datei in LibreOffice; nach dem Speichern lädt die Ansicht in Obsidian automatisch neu.
 - **✂️ Ausschnitt**: Bereich auf einer Seite (PDF, Word, PowerPoint, Excel) mit der Maus markieren – nur dieser Bildausschnitt geht an Claude, die Antwort kommt samt Bild in die Lösungs-Notiz.
 - **🤖 Aufgaben lösen**: Claude Code liest das Dokument (nur lesend), löst alle Aufgaben und schreibt die Lösungen in `<Dokument> – Lösungen.md` im selben Ordner, mit Link aufs Dokument. Modell (Fable/Opus/Sonnet/Haiku) und Komplexität (Effort) sind einstellbar – als Standard und pro Anfrage.
+- **📅 Tagesnotizen für Lehrmittel**: Bei großen PDFs (z.B. einem ganzen Lehrmittel) landen Lösungen in einer Notiz pro Unterrichtstag: `<Lehrmittel> – Notizen/2026-11-28 <Lehrmittel>.md`, mit Seitenzahlen in den Eigenschaften, einer `Übersicht.base` (Bases-Tabelle aller Tage) und einem Eintrag in Obsidians Tagesnotiz unter „## Unterricht“. Ziel, Datum und Seitenbereich sind pro Anfrage wählbar; die Wahl wird pro Dokument gemerkt.
 - Konvertierte Dateien werden in `~/.cache/obsidian-office-viewer` gecacht – **nicht im Vault**, damit Sync-Dienste (z.B. Proton Drive) keinen Ballast synchronisieren.
 
 ## Voraussetzungen

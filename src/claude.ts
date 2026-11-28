@@ -117,7 +117,8 @@ export const EFFORTS: Record<string, string> = {
 };
 
 /** Extracts plain text from a PDF, page by page. */
-export async function extractPdfText(data: Uint8Array): Promise<string> {
+/** `labels`: page numbers to print for each page (e.g. original numbers of a page subset). */
+export async function extractPdfText(data: Uint8Array, labels?: number[]): Promise<string> {
 	const pdfjs = await loadPdfJs();
 	const doc = await pdfjs.getDocument({ data }).promise;
 	try {
@@ -136,7 +137,7 @@ export async function extractPdfText(data: Uint8Array): Promise<string> {
 				}
 			}
 			if (line) lines.push(line);
-			parts.push(`--- Seite ${i} ---\n${lines.join("\n").trim()}`);
+			parts.push(`--- Seite ${labels?.[i - 1] ?? i} ---\n${lines.join("\n").trim()}`);
 		}
 		return parts.join("\n\n");
 	} finally {
@@ -176,7 +177,7 @@ export function buildSnipPrompt(opts: { docName: string; page: number; pageText:
 		.join("\n");
 }
 
-export function buildPrompt(opts: { docName: string; text: string; hasPdf: boolean; extra: string; style: string }): string {
+export function buildPrompt(opts: { docName: string; text: string; hasPdf: boolean; extra: string; style: string; pagesInfo?: string }): string {
 	return [
 		`Du bekommst ein Schul-/Lerndokument namens "${opts.docName}". Darin stehen Aufgaben, Fragen bzw. Übungen.`,
 		`Deine Aufgabe: Finde ALLE Aufgaben im Dokument und beantworte/löse jede davon vollständig und korrekt.`,
@@ -192,6 +193,7 @@ export function buildPrompt(opts: { docName: string; text: string; hasPdf: boole
 		opts.style.trim() ? `- Zusätzliche Wünsche des Nutzers (immer beachten): ${opts.style.trim()}` : ``,
 		opts.extra.trim() ? `\nBesonderer Auftrag für dieses Mal: ${opts.extra.trim()}` : ``,
 		``,
+		opts.pagesInfo ? `WICHTIG: ${opts.pagesInfo}` : ``,
 		opts.hasPdf
 			? `Das Dokument liegt als PDF unter ./dokument.pdf im aktuellen Ordner. Unten steht der automatisch extrahierte Text. Wenn Bilder, Diagramme, Tabellen oder das Layout für die Aufgaben wichtig sind oder der Text unvollständig wirkt, lies ./dokument.pdf mit dem Read-Werkzeug.`
 			: ``,

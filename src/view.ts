@@ -3,6 +3,7 @@ import { promises as fs } from "fs";
 import * as path from "path";
 import * as XLSX from "xlsx";
 import type OfficeViewerPlugin from "./main";
+import { visiblePage } from "./pages";
 
 export const VIEW_TYPE_OFFICE = "office-viewer";
 
@@ -174,7 +175,7 @@ export class OfficeView extends FileView {
 		const ai = this.toolbar.createEl("button", { cls: "office-viewer-textbtn office-viewer-claude", attr: { "aria-label": "Aufgaben mit Claude lösen" } });
 		setIcon(ai.createSpan({ cls: "office-viewer-btnicon" }), "bot");
 		ai.createSpan({ text: "Aufgaben lösen" });
-		ai.onclick = () => this.file && this.plugin.askAndSolve(this.file);
+		ai.onclick = () => this.file && void this.plugin.askAndSolve(this.file, this.visiblePage() ?? undefined);
 		const snip = this.toolbar.createEl("button", { cls: "office-viewer-textbtn office-viewer-claude", attr: { "aria-label": "Bildausschnitt an Claude schicken" } });
 		setIcon(snip.createSpan({ cls: "office-viewer-btnicon" }), "scissors");
 		snip.createSpan({ text: "Ausschnitt" });
@@ -202,6 +203,12 @@ export class OfficeView extends FileView {
 	}
 
 	private currentPdfPath: string | null = null;
+
+	/** Page currently in view (page view only). */
+	visiblePage(): number | null {
+		if (this.mode !== "pdf") return null;
+		return visiblePage(this.body, Array.from(this.body.querySelectorAll<HTMLElement>(".office-viewer-page")), (el) => Number(el.dataset.page));
+	}
 
 	/**
 	 * Select a region and send it to Claude. Needs the page view; Excel and the

@@ -130,7 +130,7 @@ function rectFrom(x0: number, y0: number, x1: number, y1: number): DOMRect {
  * Renders the region of a PDF page sharply (independent of the current zoom)
  * and returns it as PNG, plus the text of the whole page for context.
  */
-export async function renderRegion(pdfData: Uint8Array, r: PageRegion): Promise<{ png: ArrayBuffer; pageText: string }> {
+export async function renderRegion(pdfData: Uint8Array, r: PageRegion): Promise<{ png: ArrayBuffer; pageText: string; numPages: number }> {
 	const pdfjs = await loadPdfJs();
 	const doc = await pdfjs.getDocument({ data: pdfData }).promise;
 	try {
@@ -160,7 +160,7 @@ export async function renderRegion(pdfData: Uint8Array, r: PageRegion): Promise<
 			.join("")
 			.trim();
 
-		return { png: await blob.arrayBuffer(), pageText };
+		return { png: await blob.arrayBuffer(), pageText, numPages: doc.numPages };
 	} finally {
 		doc.destroy();
 	}
