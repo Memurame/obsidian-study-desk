@@ -1,6 +1,6 @@
 {
   "name": "obsidian-office-viewer",
-  "version": "1.6.0",
+  "version": "1.6.2",
   "description": "Obsidian-Plugin: Word, Excel und PowerPoint direkt in Obsidian anzeigen, in LibreOffice bearbeiten und Aufgaben mit Claude Code lösen.",
   "private": true,
   "scripts": {

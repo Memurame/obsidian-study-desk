@@ -1,4 +1,4 @@
-import { App, Modal, Setting, TFile } from "obsidian";
+import { App, Modal, TFile } from "obsidian";
 import type { OfficeViewerSettings } from "./main";
 import { EFFORTS, MODELS } from "./claude";
 import type { Target, TargetKind } from "./notes";
@@ -35,48 +35,82 @@ export interface ModalContext {
 	currentPage?: number;
 }
 
-/** Target (day note vs. one note), date, model and effort controls shared by both modals. */
-function addCommonControls(el: HTMLElement, o: CommonOptions, ctx: ModalContext, onTargetChange?: () => void) {
-	let dateSetting: Setting;
-	new Setting(el)
-		.setName("Speichern in")
-		.addDropdown((d) =>
-			d
-				.addOption("day", "Tagesnotiz (z.B. für Lehrmittel)")
-				.addOption("doc", "Eine Notiz fürs ganze Dokument")
-				.setValue(o.target.kind)
-				.onChange((v) => {
-					o.target.kind = v as TargetKind;
-					dateSetting.settingEl.toggle(o.target.kind === "day");
-					onTargetChange?.();
-				})
-		);
-	dateSetting = new Setting(el)
-		.setName("Datum")
-		.setDesc("Unterrichts- bzw. Übungstag")
-		.addText((t) => {
-			t.inputEl.type = "date";
-			t.setValue(o.target.date).onChange((v) => (o.target.date = v || o.target.date));
-		});
-	dateSetting.settingEl.toggle(o.target.kind === "day");
-
-	new Setting(el).setName("Modell").addDropdown((d) =>
-		d
-			.addOptions(withCurrent(MODELS, o.model))
-			.setValue(o.model)
-			.onChange((v) => (o.model = v))
-	);
-	new Setting(el).setName("Komplexität").addDropdown((d) =>
-		d
-			.addOptions(EFFORTS)
-			.setValue(o.effort)
-			.onChange((v) => (o.effort = v))
-	);
-}
-
 function today(): string {
 	return window.moment().format("YYYY-MM-DD");
 }
+
+// ---------------------------------------------------------------- compact form helpers
+
+/** Small labelled field inside a 2-column grid. */
+function field(grid: HTMLElement, label: string, wide = false): HTMLElement {
+	const f = grid.createDiv({ cls: "office-viewer-field" + (wide ? " is-wide" : "") });
+	f.createEl("label", { text: label });
+	return f;
+}
+
+function select(parent: HTMLElement, options: Record<string, string>, value: string, onChange: (v: string) => void): HTMLSelectElement {
+	const s = parent.createEl("select", { cls: "dropdown" });
+	for (const [k, v] of Object.entries(options)) s.createEl("option", { value: k, text: v });
+	s.value = value;
+	s.addEventListener("change", () => onChange(s.value));
+	return s;
+}
+
+const MODEL_SHORT: Record<string, string> = {
+	"": "Standard",
+	fable: "Fable",
+	opus: "Opus",
+	sonnet: "Sonnet",
+	haiku: "Haiku",
+};
+const EFFORT_SHORT: Record<string, string> = {
+	"": "Standard",
+	low: "Niedrig",
+	medium: "Mittel",
+	high: "Hoch",
+	xhigh: "Sehr hoch",
+	max: "Maximum",
+};
+
+/** Target, date, model, effort – 2 rows à 2 columns. */
+function addCommonFields(grid: HTMLElement, o: CommonOptions, onTargetChange?: () => void) {
+	select(
+		field(grid, "Speichern in"),
+		{ day: "Tagesnotiz", doc: "Eine Notiz fürs Dokument" },
+		o.target.kind,
+		(v) => {
+			o.target.kind = v as TargetKind;
+			dateField.toggleClass("is-disabled", o.target.kind !== "day");
+			dateInput.disabled = o.target.kind !== "day";
+			onTargetChange?.();
+		}
+	);
+	const dateField = field(grid, "Datum");
+	const dateInput = dateField.createEl("input", { type: "date", value: o.target.date });
+	dateInput.addEventListener("change", () => (o.target.date = dateInput.value || o.target.date));
+	dateField.toggleClass("is-disabled", o.target.kind !== "day");
+	dateInput.disabled = o.target.kind !== "day";
+
+	const models = withCurrent(MODEL_SHORT, o.model);
+	const m = select(field(grid, "Modell"), models, o.model, (v) => (o.model = v));
+	m.title = MODELS[o.model] ?? "";
+	m.addEventListener("change", () => (m.title = MODELS[m.value] ?? ""));
+	const e = select(field(grid, "Komplexität"), EFFORT_SHORT, o.effort, (v) => (o.effort = v));
+	e.title = EFFORTS[o.effort] ?? "";
+	e.addEventListener("change", () => (e.title = EFFORTS[e.value] ?? ""));
+}
+
+/** Sticky footer with the orange send button – always visible without scrolling. */
+function addFooter(contentEl: HTMLElement, label: string, hint: string, onClick: () => void): HTMLElement {
+	const footer = contentEl.createDiv({ cls: "office-viewer-modal-footer" });
+	const err = footer.createDiv({ cls: "office-viewer-modal-error" });
+	footer.createSpan({ cls: "office-viewer-modal-hint", text: hint });
+	const b = footer.createEl("button", { cls: "mod-cta office-viewer-claude", text: label });
+	b.onclick = onClick;
+	return err;
+}
+
+// ---------------------------------------------------------------- Solve (whole doc / page range)
 
 export class SolveModal extends Modal {
 	constructor(app: App, private file: TFile, private ctx: ModalContext, private onSubmit: (o: SolveOptions) => void) {
@@ -85,9 +119,11 @@ export class SolveModal extends Modal {
 
 	onOpen() {
 		const { contentEl, ctx } = this;
+		this.modalEl.addClass("office-viewer-modal");
 		this.setTitle("Aufgaben mit Claude lösen");
-		contentEl.createEl("p", {
-			text: `Claude liest „${this.file.name}"${ctx.pageCount ? ` (${ctx.pageCount} Seiten)` : ""} und löst die Aufgaben.`,
+		contentEl.createDiv({
+			cls: "office-viewer-modal-sub",
+			text: `${this.file.name}${ctx.pageCount ? ` · ${ctx.pageCount} Seiten` : ""}`,
 		});
 
 		const o: SolveOptions = {
@@ -97,6 +133,15 @@ export class SolveModal extends Modal {
 			effort: ctx.settings.claudeEffort,
 			target: { kind: ctx.defaultTarget, date: today() },
 		};
+
+		const grid = contentEl.createDiv({ cls: "office-viewer-form" });
+		const pagesField = field(grid, "Seiten (leer = ganzes Dokument)", true);
+		const pagesInput = pagesField.createEl("input", {
+			type: "text",
+			attr: { placeholder: ctx.pageCount ? `z.B. 42-45, 47 (1–${ctx.pageCount})` : "z.B. 42-45, 47" },
+		});
+		pagesInput.addEventListener("input", () => (o.pages = pagesInput.value));
+
 		// For a Lehrmittel (day note), whole-book solving makes no sense → prefill current page
 		const prefill = () => {
 			if (o.target.kind === "day" && !pagesInput.value && ctx.currentPage) {
@@ -104,9 +149,13 @@ export class SolveModal extends Modal {
 				o.pages = pagesInput.value;
 			}
 		};
+		addCommonFields(grid, o, prefill);
+		prefill();
 
-		let pagesInput!: HTMLInputElement;
-		let errorEl!: HTMLElement;
+		const extraField = field(grid, "Zusatz (optional)", true);
+		const extraInput = extraField.createEl("input", { type: "text", attr: { placeholder: "z.B. „nur Aufgabe 3“ oder „ausführlicher erklären“" } });
+		extraInput.addEventListener("input", () => (o.extra = extraInput.value));
+
 		const submit = () => {
 			try {
 				const pages = parsePages(o.pages, ctx.pageCount);
@@ -118,39 +167,17 @@ export class SolveModal extends Modal {
 			this.close();
 			this.onSubmit(o);
 		};
-
-		addCommonControls(contentEl, o, ctx, prefill);
-
-		new Setting(contentEl)
-			.setName("Seiten")
-			.setDesc("PDF-Seitenzahlen wie im Viewer, z.B. „42-45, 47“. Leer = ganzes Dokument.")
-			.addText((t) => {
-				pagesInput = t.inputEl;
-				t.setPlaceholder(ctx.pageCount ? `1-${ctx.pageCount}` : "alle").onChange((v) => (o.pages = v));
-				t.inputEl.addEventListener("keydown", (e) => e.key === "Enter" && submit());
-			});
-		prefill();
-
-		new Setting(contentEl)
-			.setName("Zusatz (optional)")
-			.setDesc("Z.B. „nur Aufgabe 3“ oder „ausführlicher erklären“.")
-			.addText((t) => {
-				t.onChange((v) => (o.extra = v));
-				t.inputEl.addEventListener("keydown", (e) => e.key === "Enter" && submit());
-				window.setTimeout(() => t.inputEl.focus(), 10);
-			});
-
-		errorEl = contentEl.createDiv({ cls: "office-viewer-modal-error" });
-		new Setting(contentEl).addButton((b) => {
-			b.setButtonText("Lösen").onClick(submit);
-			b.buttonEl.addClass("office-viewer-claude");
-		});
+		for (const i of [pagesInput, extraInput]) i.addEventListener("keydown", (e) => e.key === "Enter" && submit());
+		const errorEl = addFooter(contentEl, "Lösen", "Enter zum Senden", submit);
+		window.setTimeout(() => (o.target.kind === "day" ? pagesInput : extraInput).focus(), 10);
 	}
 
 	onClose() {
 		this.contentEl.empty();
 	}
 }
+
+// ---------------------------------------------------------------- Snippet
 
 export class SnipModal extends Modal {
 	private url = "";
@@ -160,9 +187,11 @@ export class SnipModal extends Modal {
 
 	onOpen() {
 		const { contentEl, ctx } = this;
-		this.setTitle(`Ausschnitt von Seite ${this.page} an Claude schicken`);
+		this.modalEl.addClass("office-viewer-modal");
+		this.setTitle(`Ausschnitt von Seite ${this.page} an Claude`);
 		this.url = URL.createObjectURL(new Blob([this.png], { type: "image/png" }));
-		contentEl.createEl("img", { cls: "office-viewer-snip-preview", attr: { src: this.url } });
+		const img = contentEl.createEl("img", { cls: "office-viewer-snip-preview", attr: { src: this.url, title: "Klicken zum Vergrößern" } });
+		img.onclick = () => img.toggleClass("is-large", !img.hasClass("is-large"));
 
 		const o: SnipOptions = {
 			instruction: "",
@@ -178,7 +207,7 @@ export class SnipModal extends Modal {
 
 		const ta = contentEl.createEl("textarea", {
 			cls: "office-viewer-snip-question",
-			attr: { placeholder: "Was soll Claude damit machen? (leer = „Löse die Aufgabe in diesem Ausschnitt.“)", rows: "3" },
+			attr: { placeholder: "Was soll Claude damit machen? (leer = „Löse die Aufgabe in diesem Ausschnitt.“)", rows: "2" },
 		});
 		ta.addEventListener("input", () => (o.instruction = ta.value));
 		ta.addEventListener("keydown", (e) => {
@@ -189,16 +218,16 @@ export class SnipModal extends Modal {
 		});
 		window.setTimeout(() => ta.focus(), 10);
 
-		addCommonControls(contentEl, o, ctx);
-		new Setting(contentEl)
-			.setName("Seitentext als Kontext mitschicken")
-			.addToggle((t) => t.setValue(o.withContext).onChange((v) => (o.withContext = v)));
-		new Setting(contentEl)
-			.setDesc("Strg + Enter zum Senden")
-			.addButton((b) => {
-				b.setButtonText("An Claude schicken").onClick(submit);
-				b.buttonEl.addClass("office-viewer-claude");
-			});
+		const grid = contentEl.createDiv({ cls: "office-viewer-form" });
+		addCommonFields(grid, o);
+
+		const ctxRow = grid.createEl("label", { cls: "office-viewer-check is-wide" });
+		const cb = ctxRow.createEl("input", { type: "checkbox" });
+		cb.checked = o.withContext;
+		cb.addEventListener("change", () => (o.withContext = cb.checked));
+		ctxRow.appendText(" Seitentext als Kontext mitschicken");
+
+		addFooter(contentEl, "An Claude schicken", "Strg + Enter zum Senden", submit);
 	}
 
 	onClose() {
