@@ -132,6 +132,12 @@ export class Converter {
 		}
 	}
 
+	/** Converts an HTML file to PDF (fallback for the summary PDF). */
+	async htmlToPdf(htmlFile: string, outDir: string): Promise<string> {
+		const out = path.join(outDir, "zusammenfassung-lo.pdf");
+		return this.enqueue(() => this.convert(htmlFile, out));
+	}
+
 	/** Opens the file in the normal LibreOffice GUI (user's own profile) for editing. */
 	async openForEditing(srcPath: string) {
 		const bin = await this.detect();

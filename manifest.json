@@ -3,7 +3,7 @@
   "name": "Study Desk",
   "version": "1.7.0",
   "minAppVersion": "1.5.0",
-  "description": "Word, Excel, PowerPoint und PDF direkt ansehen, in LibreOffice bearbeiten und Aufgaben mit Claude Code lösen – mit Notizen pro Unterrichtstag.",
+  "description": "View Word, Excel and PowerPoint files, edit them in LibreOffice and solve exercises with Claude Code, with notes per lesson day.",
   "author": "Memurame",
   "isDesktopOnly": true
 }

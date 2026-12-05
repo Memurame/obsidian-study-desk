@@ -257,3 +257,11 @@ button.office-viewer-claude svg { color: #fff; }
 .office-viewer-modal-footer .office-viewer-modal-error { flex: 1; }
 .office-viewer-modal-hint { color: var(--text-faint); font-size: var(--font-ui-smaller); }
 @media (max-width: 480px) { .office-viewer-form { grid-template-columns: 1fr; } }
+
+/* Images in "Mit Claude in Notiz schreiben" */
+.office-viewer-note-images { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+.office-viewer-note-thumbs { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.office-viewer-note-thumb { position: relative; }
+.office-viewer-note-thumb img { height: 64px; max-width: 140px; object-fit: cover; border-radius: 4px; border: 1px solid var(--background-modifier-border); display: block; }
+.office-viewer-note-thumb button { position: absolute; top: 2px; right: 2px; padding: 0 5px; height: 18px; font-size: 12px; line-height: 1; }
+.office-viewer-modal.is-dragover { outline: 2px dashed #D97757; outline-offset: -6px; }

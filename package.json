@@ -19,6 +19,6 @@
     "docx-preview": "^0.4.1",
     "jszip": "^3.10.2",
     "pdf-lib": "^1.17.1",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }
 }

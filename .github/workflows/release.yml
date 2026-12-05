@@ -1,0 +1,42 @@
+name: Release
+
+# Neues Release: Version in manifest.json, package.json und versions.json erhöhen,
+# committen, dann z.B. `git tag 1.7.1 && git push origin 1.7.1` (Tag ohne "v").
+on:
+  push:
+    tags:
+      - "*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Tag muss zur Version in manifest.json passen
+        run: |
+          v=$(node -p "require('./manifest.json').version")
+          if [ "$v" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} passt nicht zu manifest.json ($v)" >&2
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: Release erstellen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes \
+            main.js manifest.json styles.css
