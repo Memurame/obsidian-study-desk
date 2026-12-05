@@ -32,14 +32,23 @@ Pfade unter `/run/current-system/sw/bin`, `~/.nix-profile/bin` und `/etc/profile
 
 ## Installation
 
-Study Desk ist (noch) nicht im offiziellen Community-Plugin-Verzeichnis. Es gibt drei Wege – **BRAT** ist der bequemste, weil er auch Updates automatisch holt.
+Study Desk ist im [offiziellen Community-Plugin-Verzeichnis](https://community.obsidian.md/plugins/study-desk-claude). Der einfachste Weg ist **Variante A** – Updates laufen dann ganz normal über Obsidian.
 
 ### Vorbereitung (einmalig)
 
 1. Obsidian öffnen → **Einstellungen** (Zahnrad unten links) → **Community-Plugins**.
 2. Falls dort „Eingeschränkter Modus“ aktiv ist: **Community-Plugins aktivieren** (bzw. „Eingeschränkten Modus ausschalten“).
 
-### Variante A: Über BRAT (empfohlen, mit automatischen Updates)
+### Variante A: Aus dem Community-Verzeichnis (empfohlen)
+
+1. Einstellungen → Community-Plugins → **Durchsuchen**.
+2. Nach **Study Desk** suchen → **Installieren** → **Aktivieren**.
+
+Oder direkt über die [Plugin-Seite](https://community.obsidian.md/plugins/study-desk-claude) → „Add to Obsidian“.
+
+Updates: Einstellungen → Community-Plugins → **Nach Updates suchen**.
+
+### Variante B: Über BRAT (Vorabversionen direkt von GitHub)
 
 1. Einstellungen → Community-Plugins → **Durchsuchen** → nach **BRAT** („Obsidian42 - BRAT“) suchen → **Installieren** → **Aktivieren**.
 2. Befehlspalette (`Strg+P`) → **BRAT: Plugins and themes: Add a beta plugin for testing**.
@@ -48,7 +57,7 @@ Study Desk ist (noch) nicht im offiziellen Community-Plugin-Verzeichnis. Es gibt
 
 Updates: BRAT prüft beim Start von Obsidian auf neue Versionen (oder manuell per Befehl **BRAT: Check for updates to all beta plugins**).
 
-### Variante B: Manuell aus einem Release
+### Variante C: Manuell aus einem Release
 
 1. Auf der [Release-Seite](https://github.com/Memurame/obsidian-study-desk/releases/latest) die drei Dateien **`main.js`**, **`manifest.json`** und **`styles.css`** herunterladen.
 2. Im Vault den Ordner `.obsidian/plugins/study-desk-claude/` anlegen. Der Ordner `.obsidian` ist versteckt – im Dateimanager versteckte Dateien einblenden (Linux: `Strg+H`, macOS: `Cmd+Shift+.`, Windows: Ansicht → „Ausgeblendete Elemente“). Am einfachsten: Einstellungen → Community-Plugins → Ordner-Symbol neben „Installierte Plugins“ öffnet direkt den `plugins`-Ordner.
@@ -63,7 +72,7 @@ Updates: BRAT prüft beim Start von Obsidian auf neue Versionen (oder manuell pe
 
 Update: die drei Dateien durch die neuen ersetzen und Obsidian neu laden (`Strg+R` bzw. Befehl „Ohne Speichern neu laden“).
 
-### Variante C: Aus dem Quellcode bauen
+### Variante D: Aus dem Quellcode bauen
 
 ```sh
 git clone https://github.com/Memurame/obsidian-study-desk.git
