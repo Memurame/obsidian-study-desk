@@ -51,10 +51,10 @@ Updates: BRAT prüft beim Start von Obsidian auf neue Versionen (oder manuell pe
 ### Variante B: Manuell aus einem Release
 
 1. Auf der [Release-Seite](https://github.com/Memurame/obsidian-study-desk/releases/latest) die drei Dateien **`main.js`**, **`manifest.json`** und **`styles.css`** herunterladen.
-2. Im Vault den Ordner `.obsidian/plugins/study-desk/` anlegen. Der Ordner `.obsidian` ist versteckt – im Dateimanager versteckte Dateien einblenden (Linux: `Strg+H`, macOS: `Cmd+Shift+.`, Windows: Ansicht → „Ausgeblendete Elemente“). Am einfachsten: Einstellungen → Community-Plugins → Ordner-Symbol neben „Installierte Plugins“ öffnet direkt den `plugins`-Ordner.
+2. Im Vault den Ordner `.obsidian/plugins/study-desk-claude/` anlegen. Der Ordner `.obsidian` ist versteckt – im Dateimanager versteckte Dateien einblenden (Linux: `Strg+H`, macOS: `Cmd+Shift+.`, Windows: Ansicht → „Ausgeblendete Elemente“). Am einfachsten: Einstellungen → Community-Plugins → Ordner-Symbol neben „Installierte Plugins“ öffnet direkt den `plugins`-Ordner.
 3. Die drei Dateien in diesen Ordner kopieren:
    ```
-   <Vault>/.obsidian/plugins/study-desk/
+   <Vault>/.obsidian/plugins/study-desk-claude/
    ├── main.js
    ├── manifest.json
    └── styles.css
