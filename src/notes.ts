@@ -1,6 +1,12 @@
-import { App, normalizePath, Notice, TFile, TFolder } from "obsidian";
+import { App, MarkdownView, moment, normalizePath, Notice, TFile, TFolder } from "obsidian";
 import type { OfficeViewerSettings } from "./main";
 import { formatPages } from "./pages";
+
+interface DailyNoteOptions {
+	folder?: string;
+	format?: string;
+	template?: string;
+}
 
 export type TargetKind = "day" | "doc";
 
@@ -132,8 +138,8 @@ export class NoteWriter {
 		await this.app.vault.process(dayNote, (c) => `${c.trimEnd()}\n\n## ${entry.title}\n\n${entry.body.trim()}\n`);
 
 		let allPages: number[] = [];
-		await this.app.fileManager.processFrontMatter(dayNote, (fm) => {
-			const before: number[] = Array.isArray(fm.seiten) ? fm.seiten.map(Number).filter((n: number) => !isNaN(n)) : [];
+		await this.app.fileManager.processFrontMatter(dayNote, (fm: Record<string, unknown>) => {
+			const before: number[] = Array.isArray(fm.seiten) ? fm.seiten.map(Number).filter((n) => !isNaN(n)) : [];
 			allPages = [...new Set([...before, ...entry.pages])].sort((a, b) => a - b);
 			fm.seiten = allPages;
 			fm.eintraege = (Number(fm.eintraege) || 0) + 1;
@@ -193,11 +199,12 @@ export class NoteWriter {
 	// ---------------------------------------------------------------- Obsidian daily note
 
 	private async dailyNoteConfig(): Promise<{ folder: string; format: string; template: string }> {
-		const internal = (this.app as any).internalPlugins?.getPluginById?.("daily-notes");
-		let opts = internal?.instance?.options;
+		// Interne API der Kern-Erweiterung "Tagesnotizen" (nicht öffentlich typisiert)
+		const internal = (this.app as App & { internalPlugins?: { getPluginById?(id: string): { instance?: { options?: DailyNoteOptions } } | null } }).internalPlugins?.getPluginById?.("daily-notes");
+		let opts: DailyNoteOptions | undefined = internal?.instance?.options;
 		if (!opts) {
 			try {
-				opts = JSON.parse(await this.app.vault.adapter.read(`${this.app.vault.configDir}/daily-notes.json`));
+				opts = JSON.parse(await this.app.vault.adapter.read(`${this.app.vault.configDir}/daily-notes.json`)) as DailyNoteOptions;
 			} catch {
 				opts = {};
 			}
@@ -242,15 +249,15 @@ export class NoteWriter {
 		});
 	}
 
-	private async dailyTemplate(template: string, m: any): Promise<string> {
+	private async dailyTemplate(template: string, m: moment.Moment): Promise<string> {
 		if (!template) return "";
 		const p = normalizePath(template.endsWith(".md") ? template : `${template}.md`);
 		const f = this.app.vault.getAbstractFileByPath(p);
 		if (!(f instanceof TFile)) return "";
 		const raw = await this.app.vault.read(f);
 		return raw
-			.replace(/{{\s*date\s*:\s*([^}]+?)\s*}}/g, (_s, fmt) => m.format(fmt))
-			.replace(/{{\s*time\s*:\s*([^}]+?)\s*}}/g, (_s, fmt) => window.moment().format(fmt))
+			.replace(/{{\s*date\s*:\s*([^}]+?)\s*}}/g, (_s, fmt: string) => m.format(fmt))
+			.replace(/{{\s*time\s*:\s*([^}]+?)\s*}}/g, (_s, fmt: string) => window.moment().format(fmt))
 			.replace(/{{\s*date\s*}}/g, m.format("YYYY-MM-DD"))
 			.replace(/{{\s*time\s*}}/g, window.moment().format("HH:mm"))
 			.replace(/{{\s*title\s*}}/g, m.format("YYYY-MM-DD"));
@@ -259,7 +266,7 @@ export class NoteWriter {
 	// ---------------------------------------------------------------- open
 
 	async open(note: TFile) {
-		const existing = this.app.workspace.getLeavesOfType("markdown").find((l) => (l.view as any).file?.path === note.path);
+		const existing = this.app.workspace.getLeavesOfType("markdown").find((l) => l.view instanceof MarkdownView && l.view.file?.path === note.path);
 		if (existing) {
 			await this.app.workspace.revealLeaf(existing);
 			return;

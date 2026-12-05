@@ -1,4 +1,4 @@
-import { loadPdfJs } from "obsidian";
+import { getPdfJs } from "./libs";
 
 /** A rectangle on a PDF page, as fractions (0..1) of the page size. */
 export interface PageRegion {
@@ -132,7 +132,7 @@ function rectFrom(x0: number, y0: number, x1: number, y1: number): DOMRect {
  * and returns it as PNG, plus the text of the whole page for context.
  */
 export async function renderRegion(pdfData: Uint8Array, r: PageRegion): Promise<{ png: ArrayBuffer; pageText: string; numPages: number }> {
-	const pdfjs = await loadPdfJs();
+	const pdfjs = await getPdfJs();
 	const doc = await pdfjs.getDocument({ data: pdfData }).promise;
 	try {
 		const page = await doc.getPage(r.page);
@@ -156,13 +156,13 @@ export async function renderRegion(pdfData: Uint8Array, r: PageRegion): Promise<
 		const blob: Blob = await new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("PNG-Export fehlgeschlagen"))), "image/png"));
 
 		const tc = await page.getTextContent();
-		const pageText = (tc.items as { str?: string; hasEOL?: boolean }[])
+		const pageText = tc.items
 			.map((i) => (i.str ?? "") + (i.hasEOL ? "\n" : ""))
 			.join("")
 			.trim();
 
 		return { png: await blob.arrayBuffer(), pageText, numPages: doc.numPages };
 	} finally {
-		doc.destroy();
+		void doc.destroy();
 	}
 }

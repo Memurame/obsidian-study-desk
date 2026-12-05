@@ -1,4 +1,4 @@
-import { loadPdfJs } from "obsidian";
+import { getPdfJs } from "./libs";
 import { PDFDocument } from "pdf-lib";
 
 /** Parses "42-45, 47" → [42,43,44,45,47] (sorted, unique, clamped to 1..max). Empty → []. */
@@ -29,12 +29,12 @@ export function formatPages(pages: number[]): string {
 }
 
 export async function pdfPageCount(data: Uint8Array): Promise<number> {
-	const pdfjs = await loadPdfJs();
+	const pdfjs = await getPdfJs();
 	const doc = await pdfjs.getDocument({ data }).promise;
 	try {
 		return doc.numPages;
 	} finally {
-		doc.destroy();
+		void doc.destroy();
 	}
 }
 

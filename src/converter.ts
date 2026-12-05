@@ -37,7 +37,7 @@ export class Converter {
 	private async doDetect(): Promise<string | null> {
 		const configured = this.getConfiguredPath();
 		const home = os.homedir();
-		const user = process.env.USER || os.userInfo().username;
+		const user = path.basename(home); // NixOS: /etc/profiles/per-user/<name>, Name = Home-Ordner
 		const candidates = [
 			configured,
 			"/run/current-system/sw/bin/soffice",

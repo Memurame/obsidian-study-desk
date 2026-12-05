@@ -2,7 +2,7 @@ import { execFile, spawn, ChildProcess } from "child_process";
 import { existsSync, promises as fs } from "fs";
 import * as os from "os";
 import * as path from "path";
-import { loadPdfJs } from "obsidian";
+import { getPdfJs } from "./libs";
 
 /** Finds and runs the Claude Code CLI in headless (-p) mode, read-only. */
 export class ClaudeRunner {
@@ -22,7 +22,7 @@ export class ClaudeRunner {
 
 	private async doDetect(): Promise<string | null> {
 		const home = os.homedir();
-		const user = process.env.USER || os.userInfo().username;
+		const user = path.basename(home); // NixOS: /etc/profiles/per-user/<name>, Name = Home-Ordner
 		const candidates = [
 			this.getConfiguredPath(),
 			`/etc/profiles/per-user/${user}/bin/claude`,
@@ -74,8 +74,8 @@ export class ClaudeRunner {
 				onProgress?.(`${Math.round((Date.now() - started) / 1000)} s`);
 			}, 1000);
 			const timeout = window.setTimeout(() => child.kill("SIGTERM"), 15 * 60 * 1000);
-			child.stdout.on("data", (d) => (out += d.toString()));
-			child.stderr.on("data", (d) => (err += d.toString()));
+			child.stdout.on("data", (d: Buffer) => (out += d.toString()));
+			child.stderr.on("data", (d: Buffer) => (err += d.toString()));
 			child.on("error", (e) => {
 				window.clearInterval(tick);
 				window.clearTimeout(timeout);
@@ -119,7 +119,7 @@ export const EFFORTS: Record<string, string> = {
 /** Extracts plain text from a PDF, page by page. */
 /** `labels`: page numbers to print for each page (e.g. original numbers of a page subset). */
 export async function extractPdfText(data: Uint8Array, labels?: number[]): Promise<string> {
-	const pdfjs = await loadPdfJs();
+	const pdfjs = await getPdfJs();
 	const doc = await pdfjs.getDocument({ data }).promise;
 	try {
 		const parts: string[] = [];
@@ -128,7 +128,7 @@ export async function extractPdfText(data: Uint8Array, labels?: number[]): Promi
 			const tc = await page.getTextContent();
 			let line = "";
 			const lines: string[] = [];
-			for (const item of tc.items as { str?: string; hasEOL?: boolean }[]) {
+			for (const item of tc.items) {
 				if (item.str === undefined) continue;
 				line += item.str;
 				if (item.hasEOL) {
@@ -141,7 +141,7 @@ export async function extractPdfText(data: Uint8Array, labels?: number[]): Promi
 		}
 		return parts.join("\n\n");
 	} finally {
-		doc.destroy();
+		void doc.destroy();
 	}
 }
 

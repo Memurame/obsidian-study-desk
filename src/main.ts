@@ -1,4 +1,4 @@
-import { App, Editor, FileSystemAdapter, MarkdownView, normalizePath, parseYaml, stringifyYaml, Notice, Plugin, PluginSettingTab, Setting, TFile, WorkspaceLeaf } from "obsidian";
+import { App, Editor, FileSystemAdapter, FileView, MarkdownView, normalizePath, parseYaml, stringifyYaml, Notice, Plugin, PluginSettingTab, Setting, TFile, WorkspaceLeaf } from "obsidian";
 import { promises as fs } from "fs";
 import * as path from "path";
 import * as XLSX from "xlsx";
@@ -104,7 +104,7 @@ export default class OfficeViewerPlugin extends Plugin {
 				if (!checking) {
 					const office = this.app.workspace.getActiveViewOfType(OfficeView);
 					const leaf = this.app.workspace.getMostRecentLeaf();
-					const page = office?.file === f ? office.visiblePage() : leaf?.view.getViewType() === "pdf" ? this.pdfVisiblePage(leaf.view) : null;
+					const page = office?.file === f ? office.visiblePage() : leaf?.view instanceof FileView && leaf.view.getViewType() === "pdf" ? this.pdfVisiblePage(leaf.view) : null;
 					void this.askAndSolve(f, page ?? undefined);
 				}
 				return true;
@@ -116,11 +116,11 @@ export default class OfficeViewerPlugin extends Plugin {
 			checkCallback: (checking) => {
 				const office = this.app.workspace.getActiveViewOfType(OfficeView);
 				const leaf = this.app.workspace.getMostRecentLeaf();
-				const pdf = leaf?.view.getViewType() === "pdf" ? leaf.view : null;
+				const pdf = leaf?.view instanceof FileView && leaf.view.getViewType() === "pdf" ? leaf.view : null;
 				if (!office?.file && !pdf) return false;
 				if (!checking) {
 					if (office?.file) void office.startSnip();
-					else this.snipInPdfView(pdf);
+					else if (pdf) this.snipInPdfView(pdf);
 				}
 				return true;
 			},
@@ -236,15 +236,15 @@ export default class OfficeViewerPlugin extends Plugin {
 
 	// ------------------------------------------------------------ Obsidian PDF viewer integration
 
-	private pdfRoot(view: any): HTMLElement | null {
-		return view?.containerEl?.querySelector(".pdf-viewer-container") ?? view?.contentEl ?? null;
+	private pdfRoot(view: FileView): HTMLElement | null {
+		return view.containerEl.querySelector<HTMLElement>(".pdf-viewer-container") ?? view.contentEl;
 	}
 
 	private pdfPages(root: HTMLElement): HTMLElement[] {
 		return Array.from(root.querySelectorAll<HTMLElement>(".page[data-page-number]"));
 	}
 
-	pdfVisiblePage(view: any): number | null {
+	pdfVisiblePage(view: FileView): number | null {
 		const root = this.pdfRoot(view);
 		return root ? visiblePage(root, this.pdfPages(root), (el) => Number(el.dataset.pageNumber)) : null;
 	}
@@ -267,18 +267,19 @@ export default class OfficeViewerPlugin extends Plugin {
 	private addClaudeButtonToPdfViews() {
 		this.addClaudeButtonToNotes();
 		for (const leaf of this.app.workspace.getLeavesOfType("pdf")) {
-			const view = leaf.view as any;
-			const actions: HTMLElement | undefined = view?.containerEl?.querySelector(".view-actions");
+			const view = leaf.view;
+			if (!(view instanceof FileView)) continue;
+			const actions = view.containerEl.querySelector(".view-actions");
 			if (!actions || actions.querySelector(".office-viewer-claude")) continue;
 			const btn = view.addAction("bot", "Aufgaben mit Claude lösen", () => {
 				const f = view.file;
 				if (f instanceof TFile) void this.askAndSolve(f, this.pdfVisiblePage(view) ?? undefined);
-			}) as HTMLElement;
+			});
 			btn.addClass("office-viewer-claude", "office-viewer-claude-action");
 			btn.createSpan({ text: "Aufgaben lösen" });
 			this.pdfButtons.add(btn);
 
-			const snip = view.addAction("scissors", "Bildausschnitt an Claude schicken", () => this.snipInPdfView(view)) as HTMLElement;
+			const snip = view.addAction("scissors", "Bildausschnitt an Claude schicken", () => this.snipInPdfView(view));
 			snip.addClass("office-viewer-claude", "office-viewer-claude-action");
 			snip.createSpan({ text: "Ausschnitt" });
 			this.pdfButtons.add(snip);
@@ -286,8 +287,8 @@ export default class OfficeViewerPlugin extends Plugin {
 	}
 
 	/** Snip inside Obsidian's own PDF viewer. */
-	snipInPdfView(view: any) {
-		const file: unknown = view?.file;
+	snipInPdfView(view: FileView) {
+		const file = view.file;
 		const root = this.pdfRoot(view);
 		if (!(file instanceof TFile) || !root) {
 			new Notice("Kein PDF geöffnet.");
@@ -815,7 +816,7 @@ export default class OfficeViewerPlugin extends Plugin {
 			for (const [k, v] of Object.entries(incoming)) {
 				const old = existing[k];
 				if (empty(v) && !empty(old)) merged[k] = old;
-				else if (k === "tags" && Array.isArray(v) && Array.isArray(old)) merged[k] = [...new Set([...old, ...v])];
+				else if (k === "tags" && Array.isArray(v) && Array.isArray(old)) merged[k] = [...new Set([...(old as unknown[]), ...(v as unknown[])])];
 				else merged[k] = v;
 			}
 			const out = stringifyYaml(merged).replace(/^([^\s:#][^:\n]*):\s*null$/gm, "$1:");
@@ -869,7 +870,7 @@ export default class OfficeViewerPlugin extends Plugin {
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, (await this.loadData()) as Partial<OfficeViewerSettings> | null);
 		this.settings.docTargets = { ...(this.settings.docTargets ?? {}) };
 	}
 

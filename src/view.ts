@@ -1,4 +1,5 @@
-import { FileSystemAdapter, FileView, loadPdfJs, Notice, setIcon, TFile, WorkspaceLeaf } from "obsidian";
+import { FileSystemAdapter, FileView, Notice, setIcon, TFile, WorkspaceLeaf } from "obsidian";
+import { getPdfJs } from "./libs";
 import { promises as fs, watch as fsWatch } from "fs";
 import { shell } from "electron";
 import * as path from "path";
@@ -321,13 +322,13 @@ export class OfficeView extends FileView {
 	// ---------------------------------------------------------------- PDF (pptx, doc, odt, …)
 
 	private async renderPdf(data: Uint8Array, stale: () => boolean) {
-		const pdfjs = await loadPdfJs();
+		const pdfjs = await getPdfJs();
 		const doc = await pdfjs.getDocument({ data }).promise;
 		if (stale()) {
-			doc.destroy();
+			void doc.destroy();
 			return;
 		}
-		this.cleanup.push(() => doc.destroy());
+		this.cleanup.push(() => void doc.destroy());
 
 		const container = this.body.createDiv({ cls: "office-viewer-pages" });
 		const availWidth = Math.max(300, this.body.clientWidth - 48);

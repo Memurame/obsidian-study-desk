@@ -1,4 +1,5 @@
-import { App, Component, loadMermaid, MarkdownRenderer } from "obsidian";
+import { App, Component, MarkdownRenderer } from "obsidian";
+import { getMermaid } from "./libs";
 import { promises as fs } from "fs";
 import * as path from "path";
 
@@ -107,7 +108,7 @@ function takeMermaid(markdown: string): { md: string; diagrams: string[] } {
 
 async function renderDiagrams(el: HTMLElement, diagrams: string[]) {
 	if (!diagrams.length) return;
-	const mermaid = await loadMermaid();
+	const mermaid = await getMermaid();
 	mermaid.initialize(MERMAID_CONFIG);
 	try {
 		for (const [i, code] of diagrams.entries()) {
@@ -266,7 +267,7 @@ async function inWebview<T>(htmlFile: string, landscape: boolean, fn: (wv: Webvi
 				window.clearTimeout(t);
 				resolve();
 			});
-			wv.addEventListener("did-fail-load", (e: any) => {
+			wv.addEventListener("did-fail-load", (e: Event & { errorDescription?: string }) => {
 				window.clearTimeout(t);
 				reject(new Error(`PDF-Ansicht konnte nicht geladen werden: ${e?.errorDescription ?? ""}`));
 			});
