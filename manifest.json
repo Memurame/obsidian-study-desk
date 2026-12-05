@@ -1,8 +1,8 @@
 {
   "id": "study-desk-claude",
   "name": "Study Desk",
-  "version": "1.7.1",
-  "minAppVersion": "1.5.0",
+  "version": "1.7.2",
+  "minAppVersion": "1.7.2",
   "description": "View Word, Excel and PowerPoint files, edit them in LibreOffice and solve exercises with Claude Code, with notes per lesson day.",
   "author": "Memurame",
   "isDesktopOnly": true

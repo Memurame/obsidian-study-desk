@@ -23,7 +23,8 @@ export function selectRegion(
 ): Promise<PageRegion | null> {
 	return new Promise((resolve) => {
 		const area = root.getBoundingClientRect();
-		const overlay = document.body.createDiv({ cls: "office-viewer-snip-overlay" });
+		const doc = activeDocument;
+		const overlay = doc.body.createDiv({ cls: "office-viewer-snip-overlay" });
 		Object.assign(overlay.style, {
 			left: `${area.left}px`,
 			top: `${area.top}px`,
@@ -41,7 +42,7 @@ export function selectRegion(
 
 		const finish = (result: PageRegion | null) => {
 			overlay.remove();
-			document.removeEventListener("keydown", onKey, true);
+			doc.removeEventListener("keydown", onKey, true);
 			resolve(result);
 		};
 		const onKey = (e: KeyboardEvent) => {
@@ -51,7 +52,7 @@ export function selectRegion(
 				finish(null);
 			}
 		};
-		document.addEventListener("keydown", onKey, true);
+		doc.addEventListener("keydown", onKey, true);
 
 		// Let the wheel scroll the document underneath
 		overlay.addEventListener(
@@ -144,7 +145,7 @@ export async function renderRegion(pdfData: Uint8Array, r: PageRegion): Promise<
 		const full = page.getViewport({ scale });
 		const vp = page.getViewport({ scale, offsetX: -r.x0 * full.width, offsetY: -r.y0 * full.height });
 
-		const canvas = document.createElement("canvas");
+		const canvas = createEl("canvas");
 		canvas.width = Math.max(1, Math.round(fracW * full.width));
 		canvas.height = Math.max(1, Math.round(fracH * full.height));
 		const ctx = canvas.getContext("2d")!;

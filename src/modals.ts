@@ -311,7 +311,7 @@ export class NoteModal extends Modal {
 		const imgRow = contentEl.createDiv({ cls: "office-viewer-note-images" });
 		const thumbs = imgRow.createDiv({ cls: "office-viewer-note-thumbs" });
 		const picker = imgRow.createEl("input", { type: "file", attr: { accept: "image/*", multiple: "" } });
-		picker.style.display = "none";
+		picker.hide();
 		const pickBtn = imgRow.createEl("button", { text: "🖼 Bild…", attr: { title: "Bild hinzufügen (oder Strg+V / hineinziehen)" } });
 		pickBtn.onclick = () => picker.click();
 		let embedRow: HTMLElement;
@@ -417,8 +417,9 @@ export class NoteModal extends Modal {
 		const guard = (ev: FocusEvent) => {
 			if (!this.modalEl.contains(ev.target as Node)) window.setTimeout(() => ta.focus(), 0);
 		};
-		document.addEventListener("focusin", guard, true);
-		this.sdReleaseGuard = () => document.removeEventListener("focusin", guard, true);
+		const doc = activeDocument;
+		doc.addEventListener("focusin", guard, true);
+		this.sdReleaseGuard = () => doc.removeEventListener("focusin", guard, true);
 		window.setTimeout(() => this.sdReleaseGuard(), 800);
 		ta.focus();
 		window.setTimeout(() => ta.focus(), 10);

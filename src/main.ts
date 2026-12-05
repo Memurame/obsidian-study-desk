@@ -184,7 +184,7 @@ export default class OfficeViewerPlugin extends Plugin {
 			try {
 				this.registerExtensions([ext], VIEW_TYPE_OFFICE);
 				this.registered.push(ext);
-			} catch (e) {
+			} catch {
 				this.skipped.push(ext);
 			}
 		}
@@ -271,8 +271,8 @@ export default class OfficeViewerPlugin extends Plugin {
 			const actions: HTMLElement | undefined = view?.containerEl?.querySelector(".view-actions");
 			if (!actions || actions.querySelector(".office-viewer-claude")) continue;
 			const btn = view.addAction("bot", "Aufgaben mit Claude lösen", () => {
-				const f = view.file as TFile | null;
-				if (f) void this.askAndSolve(f, this.pdfVisiblePage(view) ?? undefined);
+				const f = view.file;
+				if (f instanceof TFile) void this.askAndSolve(f, this.pdfVisiblePage(view) ?? undefined);
 			}) as HTMLElement;
 			btn.addClass("office-viewer-claude", "office-viewer-claude-action");
 			btn.createSpan({ text: "Aufgaben lösen" });
@@ -287,9 +287,9 @@ export default class OfficeViewerPlugin extends Plugin {
 
 	/** Snip inside Obsidian's own PDF viewer. */
 	snipInPdfView(view: any) {
-		const file = view?.file as TFile | undefined;
+		const file: unknown = view?.file;
 		const root = this.pdfRoot(view);
-		if (!file || !root) {
+		if (!(file instanceof TFile) || !root) {
 			new Notice("Kein PDF geöffnet.");
 			return;
 		}
@@ -587,7 +587,7 @@ export default class OfficeViewerPlugin extends Plugin {
 			const { rest: raw, summary } = extractSummary(await this.claude.run(prompt, job, o.model, o.effort, status));
 			const { frontmatter, body: claudeText } = splitNoteAnswer(raw);
 			const checked = this.removeDeadLinks(claudeText, file.path);
-			if (checked.removed.length) console.info("Study Desk: tote Links entfernt", checked.removed);
+			if (checked.removed.length) console.debug("Study Desk: tote Links entfernt", checked.removed);
 			let answer = checked.text;
 			if (o.embedImages && o.images.length) {
 				const stamp = window.moment().format("YYYYMMDD-HHmmss");
@@ -716,7 +716,7 @@ export default class OfficeViewerPlugin extends Plugin {
 		const { pdf, pages } = await htmlToPdf(html, workDir, landscape, libreOffice);
 		const shrunk = pages.filter((p) => p.scale < 1);
 		if (pages.some((p) => !p.fits)) new Notice("⚠️ Das PDF ist zu voll – auch verkleinert passt nicht alles auf die Seite. Erstelle es am besten mit weniger Inhalt neu.", 12000);
-		else if (shrunk.length) console.info("Study Desk: PDF-Seiten verkleinert", pages);
+		else if (shrunk.length) console.debug("Study Desk: PDF-Seiten verkleinert", pages);
 		return pdf;
 	}
 
@@ -900,7 +900,7 @@ class OfficeViewerSettingTab extends PluginSettingTab {
 		// ---------------------------------------------------------------- Anzeige
 		const status = containerEl.createDiv({ cls: "office-viewer-setting-status" });
 		status.setText("Suche LibreOffice …");
-		this.plugin.converter.detect().then((p) => {
+		void this.plugin.converter.detect().then((p) => {
 			status.setText(
 				p
 					? `✅ LibreOffice gefunden: ${p}`
@@ -944,7 +944,6 @@ class OfficeViewerSettingTab extends PluginSettingTab {
 				sl
 					.setLimits(0.5, 2, 0.1)
 					.setValue(s.defaultZoom)
-					.setDynamicTooltip()
 					.onChange(async (v) => {
 						s.defaultZoom = v;
 						await save();
@@ -971,7 +970,7 @@ class OfficeViewerSettingTab extends PluginSettingTab {
 		// ---------------------------------------------------------------- Claude
 		new Setting(containerEl).setName("Claude").setHeading();
 		const cStatus = containerEl.createDiv({ cls: "office-viewer-setting-status", text: "Suche Claude Code …" });
-		this.plugin.claude.detect().then((p) =>
+		void this.plugin.claude.detect().then((p) =>
 			cStatus.setText(p ? `✅ Claude Code gefunden: ${p}` : "⚠️ Claude Code nicht gefunden – Pfad unten angeben.")
 		);
 

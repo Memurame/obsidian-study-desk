@@ -1,5 +1,6 @@
 import { FileSystemAdapter, FileView, loadPdfJs, Notice, setIcon, TFile, WorkspaceLeaf } from "obsidian";
-import { promises as fs } from "fs";
+import { promises as fs, watch as fsWatch } from "fs";
+import { shell } from "electron";
 import * as path from "path";
 import * as XLSX from "xlsx";
 import type OfficeViewerPlugin from "./main";
@@ -105,8 +106,7 @@ export class OfficeView extends FileView {
 		this.lastMtime = 0;
 		fs.stat(abs).then((s) => (this.lastMtime = s.mtimeMs)).catch(() => undefined);
 		try {
-			// eslint-disable-next-line @typescript-eslint/no-var-requires
-			const watcher = require("fs").watch(dir, (_ev: string, changed: string | null) => {
+			const watcher = fsWatch(dir, (_ev: string, changed: string | null) => {
 				if (changed && changed !== name) return;
 				fs.stat(abs)
 					.then((s) => {
@@ -129,7 +129,7 @@ export class OfficeView extends FileView {
 			await this.plugin.converter.openForEditing(this.absPath(this.file));
 			new Notice("Wird in LibreOffice geöffnet … Nach dem Speichern aktualisiert sich die Ansicht hier automatisch.", 6000);
 		} catch (e) {
-			new Notice(`Study Desk: ${e instanceof Error ? e.message : e}`);
+			new Notice(`Study Desk: ${e instanceof Error ? e.message : String(e)}`);
 		}
 	}
 
@@ -198,8 +198,7 @@ export class OfficeView extends FileView {
 	openExternally() {
 		if (!this.file) return;
 		const abs = this.absPath(this.file);
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		require("electron").shell.openPath(abs);
+		void shell.openPath(abs);
 	}
 
 	private currentPdfPath: string | null = null;

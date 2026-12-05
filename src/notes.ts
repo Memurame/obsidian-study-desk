@@ -104,8 +104,8 @@ export class NoteWriter {
 
 		const notePath = this.dayNotePath(file, date);
 		const subject = this.subject(file);
-		let note = this.app.vault.getAbstractFileByPath(notePath);
-		if (!(note instanceof TFile)) {
+		let note = this.app.vault.getFileByPath(notePath);
+		if (!note) {
 			const m = window.moment(date, "YYYY-MM-DD");
 			const link = plainLink(this.app.fileManager.generateMarkdownLink(file, notePath));
 			const content = [
@@ -127,7 +127,7 @@ export class NoteWriter {
 			].join("\n");
 			note = await this.app.vault.create(notePath, content);
 		}
-		const dayNote = note as TFile;
+		const dayNote = note;
 
 		await this.app.vault.process(dayNote, (c) => `${c.trimEnd()}\n\n## ${entry.title}\n\n${entry.body.trim()}\n`);
 
@@ -210,8 +210,8 @@ export class NoteWriter {
 		const m = window.moment(date, "YYYY-MM-DD");
 		const dailyPath = normalizePath(`${cfg.folder ? cfg.folder + "/" : ""}${m.format(cfg.format)}.md`);
 
-		let daily = this.app.vault.getAbstractFileByPath(dailyPath);
-		if (!(daily instanceof TFile)) {
+		let daily = this.app.vault.getFileByPath(dailyPath);
+		if (!daily) {
 			const dir = dailyPath.includes("/") ? dailyPath.slice(0, dailyPath.lastIndexOf("/")) : "";
 			if (dir) await this.ensureFolder(dir);
 			daily = await this.app.vault.create(dailyPath, await this.dailyTemplate(cfg.template, m));
@@ -223,7 +223,7 @@ export class NoteWriter {
 		const line = `- ${subject ? `**${subject}**: ` : ""}${link}${pages.length ? ` – S. ${formatPages(pages)}` : ""} ${marker}`;
 		const heading = "## Unterricht";
 
-		await this.app.vault.process(daily as TFile, (c) => {
+		await this.app.vault.process(daily, (c) => {
 			const lines = c.split("\n");
 			const idx = lines.findIndex((l) => l.includes(marker));
 			if (idx >= 0) {
@@ -261,7 +261,7 @@ export class NoteWriter {
 	async open(note: TFile) {
 		const existing = this.app.workspace.getLeavesOfType("markdown").find((l) => (l.view as any).file?.path === note.path);
 		if (existing) {
-			this.app.workspace.revealLeaf(existing);
+			await this.app.workspace.revealLeaf(existing);
 			return;
 		}
 		await this.app.workspace.getLeaf("split", "vertical").openFile(note);

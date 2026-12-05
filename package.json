@@ -1,6 +1,6 @@
 {
   "name": "obsidian-study-desk",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Obsidian-Plugin: Word, Excel und PowerPoint direkt in Obsidian anzeigen, in LibreOffice bearbeiten und Aufgaben mit Claude Code lösen.",
   "private": true,
   "scripts": {
@@ -10,7 +10,6 @@
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^26.6.11",
-    "builtin-modules": "^5.5.0",
     "esbuild": "^0.28.2",
     "obsidian": "^1.14.4",
     "typescript": "^7.0.2"

@@ -5,7 +5,7 @@ import * as path from "path";
 /** Collects all CSS currently loaded in Obsidian (app, theme, snippets, plugins). */
 function collectCss(): string {
 	const parts: string[] = [];
-	for (const sheet of Array.from(document.styleSheets)) {
+	for (const sheet of Array.from(activeDocument.styleSheets)) {
 		try {
 			// Skip Obsidian's own print rules – they hide everything except its export container
 			const rules = Array.from(sheet.cssRules).filter((r) => !(r instanceof CSSMediaRule && /print/i.test(r.conditionText)));
@@ -119,15 +119,15 @@ async function renderDiagrams(el: HTMLElement, diagrams: string[]) {
 				// Parse instead of innerHTML (Obsidian review guideline); the HTML parser also copes with Mermaid's HTML labels
 				const node = new DOMParser().parseFromString(svg, "text/html").body.querySelector("svg");
 				if (!node) throw new Error("Kein SVG");
-				box.appendChild(document.importNode(node, true));
-			} catch (e) {
+				box.appendChild(activeDocument.importNode(node, true));
+			} catch {
 				box.createDiv({ cls: "sd-diagram-error", text: `Diagramm konnte nicht gezeichnet werden:\n${code}` });
 			}
 			marker.replaceWith(box);
 		}
 	} finally {
 		// Back to Obsidian's look for diagrams in the app
-		mermaid.initialize({ startOnLoad: false, theme: document.body.hasClass("theme-dark") ? "dark" : "default" });
+		mermaid.initialize({ startOnLoad: false, theme: activeDocument.body.hasClass("theme-dark") ? "dark" : "default" });
 	}
 }
 
@@ -206,7 +206,7 @@ function buildSlides(el: HTMLElement) {
 	el.empty();
 	let slide = el.createDiv({ cls: "sd-slide sd-title-slide" });
 	for (const b of blocks) {
-		const isH2 = b instanceof HTMLElement && (b.tagName === "H2" || b.querySelector(":scope > h2") !== null);
+		const isH2 = b.instanceOf(HTMLElement) && (b.tagName === "H2" || b.querySelector(":scope > h2") !== null);
 		if (isH2 && slide.childNodes.length) slide = el.createDiv({ cls: "sd-slide" });
 		slide.appendChild(b);
 	}
@@ -216,7 +216,7 @@ function buildSlides(el: HTMLElement) {
 /** Renders Markdown with Obsidian's renderer (callouts, LaTeX, Mermaid …) to standalone HTML. */
 export async function markdownToHtml(app: App, markdown: string, sourcePath: string, title: string, opts: PdfOptions): Promise<string> {
 	const slides = opts.kind === "slides";
-	const host = document.body.createDiv();
+	const host = activeDocument.body.createDiv();
 	host.setAttr("style", `position: fixed; left: -10000px; top: 0; width: ${slides ? 1123 : 794}px;`);
 	const el = host.createDiv({ cls: "markdown-preview-view markdown-rendered" });
 	const comp = new Component();
@@ -228,7 +228,7 @@ export async function markdownToHtml(app: App, markdown: string, sourcePath: str
 		addSubtitle(el, opts);
 		if (slides) buildSlides(el);
 		await new Promise((r) => window.setTimeout(r, 300));
-		const bodyCls = Array.from(document.body.classList).filter((c) => c !== "theme-dark").concat("theme-light").join(" ");
+		const bodyCls = Array.from(activeDocument.body.classList).filter((c) => c !== "theme-dark").concat("theme-light").join(" ");
 		return [
 			"<!doctype html><html><head><meta charset='utf-8'>",
 			`<title>${title.replace(/[<&]/g, "")}</title>`,
@@ -255,10 +255,10 @@ type Webview = HTMLElement & {
 
 /** Loads an HTML file in a hidden Electron <webview>, waits until it is drawn and runs `fn` on it. */
 async function inWebview<T>(htmlFile: string, landscape: boolean, fn: (wv: Webview) => Promise<T>): Promise<T> {
-	const wv = document.createElement("webview") as Webview;
+	const wv = createEl("webview" as keyof HTMLElementTagNameMap) as unknown as Webview;
 	wv.setAttribute("src", "file://" + htmlFile);
 	wv.setAttribute("style", `position: fixed; left: -10000px; top: 0; width: ${landscape ? 1123 : 794}px; height: ${landscape ? 794 : 1123}px;`);
-	document.body.appendChild(wv);
+	activeDocument.body.appendChild(wv);
 	try {
 		await new Promise<void>((resolve, reject) => {
 			const t = window.setTimeout(() => reject(new Error("PDF-Ansicht lädt nicht (Timeout).")), 30000);
