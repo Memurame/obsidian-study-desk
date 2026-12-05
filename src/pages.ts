@@ -30,7 +30,7 @@ export function formatPages(pages: number[]): string {
 
 export async function pdfPageCount(data: Uint8Array): Promise<number> {
 	const pdfjs = await getPdfJs();
-	const doc = await pdfjs.getDocument({ data }).promise;
+	const doc = await pdfjs.getDocument({ data: data.slice() }).promise; // Kopie: pdf.js übernimmt den Puffer (detached)
 	try {
 		return doc.numPages;
 	} finally {

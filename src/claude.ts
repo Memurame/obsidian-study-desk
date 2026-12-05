@@ -120,7 +120,7 @@ export const EFFORTS: Record<string, string> = {
 /** `labels`: page numbers to print for each page (e.g. original numbers of a page subset). */
 export async function extractPdfText(data: Uint8Array, labels?: number[]): Promise<string> {
 	const pdfjs = await getPdfJs();
-	const doc = await pdfjs.getDocument({ data }).promise;
+	const doc = await pdfjs.getDocument({ data: data.slice() }).promise; // Kopie: pdf.js übernimmt den Puffer (detached)
 	try {
 		const parts: string[] = [];
 		for (let i = 1; i <= doc.numPages; i++) {

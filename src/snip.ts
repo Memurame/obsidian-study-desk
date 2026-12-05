@@ -133,7 +133,7 @@ function rectFrom(x0: number, y0: number, x1: number, y1: number): DOMRect {
  */
 export async function renderRegion(pdfData: Uint8Array, r: PageRegion): Promise<{ png: ArrayBuffer; pageText: string; numPages: number }> {
 	const pdfjs = await getPdfJs();
-	const doc = await pdfjs.getDocument({ data: pdfData }).promise;
+	const doc = await pdfjs.getDocument({ data: pdfData.slice() }).promise; // Kopie: pdf.js übernimmt den Puffer (detached)
 	try {
 		const page = await doc.getPage(r.page);
 		const base = page.getViewport({ scale: 1 });
