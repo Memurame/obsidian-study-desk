@@ -15,6 +15,7 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "docx-preview": "^0.4.1",
     "jszip": "^3.10.2",
     "pdf-lib": "^1.17.1",

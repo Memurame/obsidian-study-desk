@@ -1,10 +1,11 @@
-import { App, Editor, FileSystemAdapter, FileView, MarkdownView, normalizePath, parseYaml, stringifyYaml, Notice, Plugin, PluginSettingTab, Setting, TFile, WorkspaceLeaf } from "obsidian";
+import { App, Editor, FileSystemAdapter, FileView, MarkdownView, normalizePath, parseYaml, stringifyYaml, Notice, Plugin, PluginSettingTab, SecretComponent, Setting, TFile, WorkspaceLeaf } from "obsidian";
 import { promises as fs } from "fs";
 import * as path from "path";
 import * as XLSX from "xlsx";
 import { OfficeView, VIEW_TYPE_OFFICE } from "./view";
 import { Converter } from "./converter";
 import { buildNotePrompt, buildPdfFixPrompt, buildPrompt, buildSnipPrompt, ClaudeRunner, EFFORTS, extractPdfText, makeJobDir, MODELS, PDF_LABEL, PdfKind, extractSummary, splitNoteAnswer } from "./claude";
+import { ApiRunner } from "./api";
 import { extractHtml, htmlTitle, htmlToPdf, markdownToPdf, measureHtml, PageFit } from "./pdf";
 import { renderRegion, selectRegion } from "./snip";
 import { NoteWriter, plainLink, Target, TargetKind } from "./notes";
@@ -16,6 +17,10 @@ export interface OfficeViewerSettings {
 	docxMode: "html" | "pdf";
 	defaultZoom: number;
 	enabledExtensions: string;
+	/** Local Claude Code or the Anthropic API */
+	claudeBackend: "cli" | "api";
+	/** Name of the API key in Obsidian's secret storage – never the key itself */
+	apiKeySecret: string;
 	claudePath: string;
 	claudeModel: string;
 	claudeEffort: string;
@@ -46,6 +51,8 @@ export const DEFAULT_SETTINGS: OfficeViewerSettings = {
 	docxMode: "pdf",
 	defaultZoom: 1,
 	enabledExtensions: "docx, doc, odt, rtf, xlsx, xlsm, xls, ods, pptx, ppt, odp",
+	claudeBackend: "cli",
+	apiKeySecret: "",
 	claudePath: "",
 	claudeModel: "",
 	claudeEffort: "",
@@ -80,6 +87,7 @@ export default class OfficeViewerPlugin extends Plugin {
 	settings!: OfficeViewerSettings;
 	converter!: Converter;
 	claude!: ClaudeRunner;
+	api!: ApiRunner;
 	notes!: NoteWriter;
 	registered: string[] = [];
 	skipped: string[] = [];
@@ -90,6 +98,10 @@ export default class OfficeViewerPlugin extends Plugin {
 		await this.loadSettings();
 		this.converter = new Converter(() => this.settings.sofficePath);
 		this.claude = new ClaudeRunner(() => this.settings.claudePath);
+		this.api = new ApiRunner(
+			() => (this.settings.apiKeySecret ? this.app.secretStorage.getSecret(this.settings.apiKeySecret) : null),
+			() => new Notice("⚠️ Claudes Antwort war zu lang und wurde abgeschnitten. Wähle weniger Seiten oder Aufgaben.", 0)
+		);
 		this.notes = new NoteWriter(this.app, () => this.settings);
 
 		this.registerView(VIEW_TYPE_OFFICE, (leaf: WorkspaceLeaf) => new OfficeView(leaf, this));
@@ -230,6 +242,7 @@ export default class OfficeViewerPlugin extends Plugin {
 	onunload() {
 		this.converter.dispose();
 		this.claude.cancelAll();
+		this.api.cancelAll();
 		this.pdfButtons.forEach((el) => el.remove());
 		this.pdfButtons.clear();
 	}
@@ -342,6 +355,13 @@ export default class OfficeViewerPlugin extends Plugin {
 		return undefined;
 	}
 
+	/** Sends the prompt to Claude Code or the API. `files`: names of the files in `job` that belong to it. */
+	private ask(useApi: boolean, prompt: string, job: string, files: string[], o: { model: string; effort: string }, status: (s: string) => void): Promise<string> {
+		return useApi
+			? this.api.run(prompt, files.map((f) => path.join(job, f)), o.model, o.effort, status)
+			: this.claude.run(prompt, job, o.model, o.effort, status);
+	}
+
 	// ------------------------------------------------------------ Solve whole document / page range
 
 	async askAndSolve(file: TFile, currentPage?: number) {
@@ -402,8 +422,9 @@ export default class OfficeViewerPlugin extends Plugin {
 
 			// 2. Ask Claude
 			status("");
-			const prompt = buildPrompt({ docName: file.name, text, hasPdf, extra: o.extra, style: this.settings.claudeStyle, pagesInfo });
-			const answer = await this.claude.run(prompt, job, o.model, o.effort, status);
+			const useApi = this.settings.claudeBackend === "api";
+			const prompt = buildPrompt({ docName: file.name, text, hasPdf, extra: o.extra, style: this.settings.claudeStyle, pagesInfo, attached: useApi });
+			const answer = await this.ask(useApi, prompt, job, hasPdf ? ["dokument.pdf"] : [], o, status);
 
 			// 3. Write into the target note
 			const notePath = this.notes.notePathFor(file, o.target);
@@ -470,14 +491,16 @@ export default class OfficeViewerPlugin extends Plugin {
 		const job = await makeJobDir(path.join(this.converter.cacheDir, "jobs"));
 		try {
 			await fs.writeFile(path.join(job, "ausschnitt.png"), Buffer.from(r.png));
+			const useApi = this.settings.claudeBackend === "api";
 			const prompt = buildSnipPrompt({
+				attached: useApi,
 				docName: file.name,
 				page,
 				pageText: o.withContext ? r.pageText : "",
 				instruction: o.instruction,
 				style: this.settings.claudeStyle,
 			});
-			const answer = await this.claude.run(prompt, job, o.model, o.effort, status);
+			const answer = await this.ask(useApi, prompt, job, ["ausschnitt.png"], o, status);
 
 			// Save the snippet image into the vault so the note shows what was asked
 			const notePath = this.notes.notePathFor(file, o.target);
@@ -569,7 +592,9 @@ export default class OfficeViewerPlugin extends Plugin {
 		try {
 			const imageNames = o.images.map((img, i) => `bild-${i + 1}.${img.ext}`);
 			for (const [i, img] of o.images.entries()) await fs.writeFile(path.join(job, imageNames[i]), Buffer.from(img.data));
+			const useApi = this.settings.claudeBackend === "api";
 			const prompt = buildNotePrompt({
+				attached: useApi,
 				images: imageNames,
 				noteName: file.basename,
 				notePath: file.path,
@@ -585,7 +610,7 @@ export default class OfficeViewerPlugin extends Plugin {
 				pdfKind: o.pdfKind,
 				pdfMeta: this.pdfMeta(),
 			});
-			const { rest: raw, summary } = extractSummary(await this.claude.run(prompt, job, o.model, o.effort, status));
+			const { rest: raw, summary } = extractSummary(await this.ask(useApi, prompt, job, imageNames, o, status));
 			const { frontmatter, body: claudeText } = splitNoteAnswer(raw);
 			const checked = this.removeDeadLinks(claudeText, file.path);
 			if (checked.removed.length) console.debug("Study Desk: tote Links entfernt", checked.removed);
@@ -621,7 +646,7 @@ export default class OfficeViewerPlugin extends Plugin {
 					try {
 						const fix = async (html: string, problems: string[]) => {
 							pn.setMessage(`📄 ${label}: Inhalt passt nicht auf die Seite – Claude kürzt …`);
-							return this.claude.run(buildPdfFixPrompt(html, problems, o.pdfKind), job, o.model, o.effort, (s) => pn.setMessage(`📄 ${label}: Claude kürzt … ${s}`));
+							return this.ask(useApi, buildPdfFixPrompt(html, problems, o.pdfKind), job, [], o, (s) => pn.setMessage(`📄 ${label}: Claude kürzt … ${s}`));
 						};
 						const pdf = await this.saveDeliverablePdf(file, answer, summary, o.pdfKind, job, fix);
 						answer += `\n\n> [!abstract] ${label} als PDF\n> ${plainLink(this.app.fileManager.generateMarkdownLink(pdf, file.path))}`;
@@ -970,24 +995,64 @@ class OfficeViewerSettingTab extends PluginSettingTab {
 
 		// ---------------------------------------------------------------- Claude
 		new Setting(containerEl).setName("Claude").setHeading();
-		const cStatus = containerEl.createDiv({ cls: "office-viewer-setting-status", text: "Suche Claude Code …" });
-		void this.plugin.claude.detect().then((p) =>
-			cStatus.setText(p ? `✅ Claude Code gefunden: ${p}` : "⚠️ Claude Code nicht gefunden – Pfad unten angeben.")
-		);
-
 		new Setting(containerEl)
-			.setName("Pfad zu claude")
-			.setDesc("Leer lassen für automatische Erkennung.")
-			.addText((t) =>
-				t
-					.setPlaceholder("/etc/profiles/per-user/…/bin/claude")
-					.setValue(s.claudePath)
+			.setName("Claude-Verbindung")
+			.setDesc("Claude Code nutzt das lokal installierte und angemeldete Programm. Mit einem API-Key braucht es keine Installation; abgerechnet wird pro Anfrage über die Anthropic Console, getrennt vom Claude-Abo.")
+			.addDropdown((d) =>
+				d
+					.addOptions({ cli: "Claude Code (lokal)", api: "API-Key" })
+					.setValue(s.claudeBackend)
 					.onChange(async (v) => {
-						s.claudePath = v.trim();
-						this.plugin.claude.resetDetection();
+						s.claudeBackend = v as OfficeViewerSettings["claudeBackend"];
 						await save();
+						this.display();
 					})
 			);
+		if (s.claudeBackend === "api") {
+			new Setting(containerEl)
+				.setName("API-Key")
+				.setDesc("Schlüssel aus der Anthropic Console (platform.claude.com). Er liegt in Obsidians Schlüsselspeicher auf diesem Gerät, nicht im Vault.")
+				.addComponent((el) =>
+					new SecretComponent(this.app, el).setValue(s.apiKeySecret).onChange(async (v) => {
+						s.apiKeySecret = v ?? "";
+						await save();
+					})
+				);
+			const test = new Setting(containerEl).setName("Verbindung testen").setDesc("Prüft den API-Key. Kostet nichts.");
+			test.addButton((b) =>
+				b.setButtonText("Testen").onClick(async () => {
+					b.setDisabled(true);
+					test.setDesc("Teste …");
+					try {
+						await this.plugin.api.test();
+						test.setDesc("✅ Der API-Key funktioniert.");
+					} catch (e) {
+						test.setDesc(`⚠️ ${errMsg(e)}`);
+					} finally {
+						b.setDisabled(false);
+					}
+				})
+			);
+		} else {
+			const cStatus = containerEl.createDiv({ cls: "office-viewer-setting-status", text: "Suche Claude Code …" });
+			void this.plugin.claude.detect().then((p) =>
+				cStatus.setText(p ? `✅ Claude Code gefunden: ${p}` : "⚠️ Claude Code nicht gefunden – Pfad unten angeben.")
+			);
+
+			new Setting(containerEl)
+				.setName("Pfad zu claude")
+				.setDesc("Leer lassen für automatische Erkennung.")
+				.addText((t) =>
+					t
+						.setPlaceholder("/etc/profiles/per-user/…/bin/claude")
+						.setValue(s.claudePath)
+						.onChange(async (v) => {
+							s.claudePath = v.trim();
+							this.plugin.claude.resetDetection();
+							await save();
+						})
+				);
+		}
 		new Setting(containerEl)
 			.setName("Standard-Modell")
 			.setDesc("Kann bei jeder Anfrage im Fenster geändert werden.")
@@ -1002,7 +1067,7 @@ class OfficeViewerSettingTab extends PluginSettingTab {
 			);
 		new Setting(containerEl)
 			.setName("Standard-Komplexität (Effort)")
-			.setDesc("Wie gründlich Claude nachdenkt. Höher = bessere Lösungen bei schweren Aufgaben, aber langsamer und mehr Verbrauch deines Abos.")
+			.setDesc("Wie gründlich Claude nachdenkt. Höher = bessere Lösungen bei schweren Aufgaben, aber langsamer und mehr Verbrauch (Abo bzw. API-Kosten).")
 			.addDropdown((d) =>
 				d
 					.addOptions(EFFORTS)

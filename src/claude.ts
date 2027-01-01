@@ -102,7 +102,7 @@ export class ClaudeRunner {
 }
 
 export const MODELS: Record<string, string> = {
-	"": "Standard (wie in Claude Code eingestellt)",
+	"": "Standard (Claude Code: wie dort eingestellt, API: Opus)",
 	fable: "Fable – am stärksten",
 	opus: "Opus – sehr stark",
 	sonnet: "Sonnet – schnell & gut",
@@ -152,10 +152,15 @@ export async function makeJobDir(base: string): Promise<string> {
 	return fs.mkdtemp(path.join(base, "claude-"));
 }
 
-export function buildSnipPrompt(opts: { docName: string; page: number; pageText: string; instruction: string; style: string }): string {
+/** `attached` (all prompts): files are part of the request (API) instead of lying in the working folder (Claude Code). */
+export function buildSnipPrompt(opts: { docName: string; page: number; pageText: string; instruction: string; style: string; attached: boolean }): string {
 	return [
-		`Im aktuellen Ordner liegt ./ausschnitt.png – ein Bildausschnitt aus Seite ${opts.page} des Dokuments "${opts.docName}".`,
-		`Lies das Bild ZUERST mit dem Read-Werkzeug.`,
+		...(opts.attached
+			? [`Das angehängte Bild ist ein Ausschnitt aus Seite ${opts.page} des Dokuments "${opts.docName}".`]
+			: [
+					`Im aktuellen Ordner liegt ./ausschnitt.png – ein Bildausschnitt aus Seite ${opts.page} des Dokuments "${opts.docName}".`,
+					`Lies das Bild ZUERST mit dem Read-Werkzeug.`,
+			  ]),
 		``,
 		`Auftrag des Nutzers: ${opts.instruction.trim() || "Löse die Aufgabe in diesem Ausschnitt."}`,
 		``,
@@ -179,7 +184,7 @@ export function buildSnipPrompt(opts: { docName: string; page: number; pageText:
 		.join("\n");
 }
 
-export function buildPrompt(opts: { docName: string; text: string; hasPdf: boolean; extra: string; style: string; pagesInfo?: string }): string {
+export function buildPrompt(opts: { docName: string; text: string; hasPdf: boolean; extra: string; style: string; pagesInfo?: string; attached: boolean }): string {
 	return [
 		`Du bekommst ein Schul-/Lerndokument namens "${opts.docName}". Darin stehen Aufgaben, Fragen bzw. Übungen.`,
 		`Deine Aufgabe: Finde ALLE Aufgaben im Dokument und beantworte/löse jede davon vollständig und korrekt.`,
@@ -196,7 +201,9 @@ export function buildPrompt(opts: { docName: string; text: string; hasPdf: boole
 		opts.extra.trim() ? `\nBesonderer Auftrag für dieses Mal: ${opts.extra.trim()}` : ``,
 		``,
 		opts.pagesInfo ? `WICHTIG: ${opts.pagesInfo}` : ``,
-		opts.hasPdf
+		opts.hasPdf && opts.attached
+			? `Das Dokument ist als PDF angehängt. Unten steht zusätzlich der automatisch extrahierte Text. Bei Bildern, Diagrammen, Tabellen und Layout ist das PDF massgebend.`
+			: opts.hasPdf
 			? `Das Dokument liegt als PDF unter ./dokument.pdf im aktuellen Ordner. Unten steht der automatisch extrahierte Text. Wenn Bilder, Diagramme, Tabellen oder das Layout für die Aufgaben wichtig sind oder der Text unvollständig wirkt, lies ./dokument.pdf mit dem Read-Werkzeug.`
 			: ``,
 		``,
@@ -298,6 +305,7 @@ export function buildNotePrompt(opts: {
 	notes?: string[];
 	/** Image files in the working folder (e.g. "bild-1.png") */
 	images?: string[];
+	attached: boolean;
 	/** Also write a separate handout / slides for a PDF */
 	pdfKind?: PdfKind;
 	/** "Name · Datum" for the PDF */
@@ -317,7 +325,10 @@ export function buildNotePrompt(opts: {
 					``,
 			  ]
 			: []),
-		...(opts.images?.length
+		...(opts.images?.length && opts.attached
+			? [`Der Nutzer hat ${opts.images.length === 1 ? "ein Bild" : `${opts.images.length} Bilder`} angehängt – der Auftrag bezieht sich darauf.`, ``]
+			: []),
+		...(opts.images?.length && !opts.attached
 			? [
 					`Der Nutzer hat ${opts.images.length === 1 ? "ein Bild" : `${opts.images.length} Bilder`} mitgeschickt: ${opts.images.map((n) => `./${n}`).join(", ")} im aktuellen Ordner. Lies ${opts.images.length === 1 ? "es" : "sie"} ZUERST mit dem Read-Werkzeug – der Auftrag bezieht sich darauf.`,
 					``,
