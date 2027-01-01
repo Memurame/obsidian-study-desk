@@ -42,7 +42,7 @@ export class ClaudeRunner {
 	}
 
 	/**
-	 * Runs `claude -p` in `cwd` with only the Read tool available.
+	 * Runs `claude -p` in `cwd` with only the Read tool available, limited to files in `cwd`.
 	 * The prompt is passed via stdin; returns Claude's final answer as text.
 	 */
 	async run(prompt: string, cwd: string, model: string, effort: string, onProgress?: (s: string) => void): Promise<string> {
@@ -57,7 +57,9 @@ export class ClaudeRunner {
 			"--tools",
 			"Read",
 			"--allowedTools",
-			"Read",
+			"Read(./**)", // nur der Job-Ordner (cwd) …
+			"--permission-mode",
+			"dontAsk", // … alles andere wird verweigert
 			"--no-session-persistence",
 			"--strict-mcp-config",
 		];
