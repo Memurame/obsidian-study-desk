@@ -77,11 +77,11 @@ Die Vorschauen werden in `~/.cache/obsidian-study-desk` zwischengespeichert, **n
 
 | Was | Wofür |
 |---|---|
-| Obsidian Desktop (Linux, macOS, Windows), ab Version 1.7.2 | – |
+| Obsidian Desktop (Linux, macOS, Windows), ab Version 1.11.4 | – |
 | [LibreOffice](https://www.libreoffice.org/) | Seitenansicht von Word, PowerPoint und Bearbeiten |
-| [Claude Code](https://claude.com/claude-code) (`claude`, angemeldet) | alle Claude-Funktionen |
+| [Claude Code](https://claude.com/claude-code) (`claude`, angemeldet) **oder** ein [API-Key](https://platform.claude.com/) von Anthropic | alle Claude-Funktionen |
 
-Ohne LibreOffice funktionieren Excel und die Fliesstext-Ansicht für `.docx` trotzdem. Ohne Claude Code fehlen nur die Claude-Funktionen.
+Ohne LibreOffice funktionieren Excel und die Fliesstext-Ansicht für `.docx` trotzdem. Ohne Claude Code und ohne API-Key fehlen nur die Claude-Funktionen.
 
 **NixOS:**
 
@@ -139,7 +139,9 @@ Danach in Obsidian **Study Desk** aktivieren bzw. nach einem Update `Strg+R` dr�
 
 ## Erste Schritte
 
-1. **Claude Code anmelden:** einmal im Terminal `claude` starten und anmelden, falls noch nicht geschehen.
+1. **Claude verbinden**, auf einem von zwei Wegen:
+   - **Claude Code (lokal):** einmal im Terminal `claude` starten und anmelden, falls noch nicht geschehen.
+   - **API-Key:** in der [Anthropic Console](https://platform.claude.com/) einen Key erstellen. Dann in Obsidian unter Einstellungen → **Study Desk** → **Claude-Verbindung** „API-Key“ wählen, den Key hinterlegen und auf **Testen** klicken. Abgerechnet wird pro Anfrage, getrennt vom Claude-Abo. Setze in der Console am besten ein Ausgabenlimit.
 2. **Einstellungen prüfen:** Einstellungen → **Study Desk**. Dort steht, ob LibreOffice und Claude Code gefunden wurden. Sonst trägst du den Pfad von Hand ein. Hier wählst du auch Standard-Modell, Komplexität und deinen Namen für die PDFs.
 3. **Ausprobieren:** eine `.docx`- oder `.xlsx`-Datei in den Vault legen und anklicken. Sie öffnet sich direkt in Obsidian. Dann auf **Aufgaben lösen** oder **Ausschnitt** klicken.
 
@@ -147,18 +149,22 @@ Danach in Obsidian **Study Desk** aktivieren bzw. nach einem Update `Strg+R` dr�
 
 ## Datenschutz
 
-- Inhalte gehen **nur an Anthropic, wenn du selbst eine Claude-Funktion auslöst**: das Dokument, den Ausschnitt oder den Notiztext, den du mitschickst.
-- Claude arbeitet in einem temporären Ordner ausserhalb des Vaults und darf dort nur lesen. Die Notizen und PDFs schreibt das Plugin selbst.
+- Inhalte gehen **nur an Anthropic, und nur wenn du selbst eine Claude-Funktion auslöst**: das Dokument (bzw. die gewählten Seiten), der Ausschnitt oder der Notiztext, den du mitschickst, dazu deine Anweisungen.
+- Beim **Schreiben in eine Notiz** gehen zusätzlich die Namen anderer Notizen und die Pfade von Dokumenten im Vault mit, damit Claude passende Links setzen kann. Ihr Inhalt wird nicht mitgeschickt.
+- **Mit API-Key** hat Claude keinen Zugriff auf deinen Computer. Es sieht nur, was in der Anfrage steht.
+- **Mit Claude Code** arbeitet Claude in einem temporären Ordner ausserhalb des Vaults und darf nur dort lesen. Hast du in deinen eigenen Claude-Code-Einstellungen weitere Leserechte erlaubt, gelten diese auch hier.
+- Die Notizen und PDFs schreibt immer das Plugin selbst.
+- Der API-Key liegt in Obsidians Schlüsselspeicher auf dem Gerät, nicht im Vault.
 - Keine Telemetrie, keine Werbung.
 
 ## Disclosures (English)
 
 Study Desk is **desktop only** and, in line with Obsidian's developer policies, discloses the following:
 
-- **External programs:** The plugin launches locally installed programs: [LibreOffice](https://www.libreoffice.org/) (`soffice`) to convert and edit Office files, and [Claude Code](https://claude.com/claude-code) (`claude` CLI) for the AI features. Both are optional; without them only the basic viewers are available.
-- **Network use:** The plugin itself makes no network requests. When you use an AI feature ("solve exercises", "write into note", snippets, PDF handouts), the selected document, note text or image is sent to **Anthropic** via Claude Code. Nothing is sent unless you trigger one of these actions.
-- **Account / payment:** The AI features require a Claude account (subscription or API key) set up in Claude Code.
-- **Files outside the vault:** Converted previews are cached in `~/.cache/obsidian-study-desk` (or `$XDG_CACHE_HOME`). Claude Code runs in a temporary folder outside the vault with read-only access; all notes and PDFs are written by the plugin itself.
+- **External programs:** The plugin launches locally installed programs: [LibreOffice](https://www.libreoffice.org/) (`soffice`) to convert and edit Office files, and [Claude Code](https://claude.com/claude-code) (`claude` CLI) for the AI features, unless you use an API key instead. Both are optional; without them only the basic viewers are available.
+- **Network use:** When you use an AI feature ("solve exercises", "write into note", snippets, PDF handouts), the selected document, note text or image is sent to **Anthropic**, either via Claude Code or, if you choose the API key option, directly to `api.anthropic.com`. "Write into note" also sends the names of other notes and the paths of documents in the vault, so that Claude can link to them. Nothing is sent unless you trigger one of these actions or test the API key in the settings.
+- **Account / payment:** The AI features require a Claude account set up in Claude Code, or an Anthropic API key (billed per use). The key is kept in Obsidian's secret storage, not in the vault.
+- **Files outside the vault:** Converted previews are cached in `~/.cache/obsidian-study-desk` (or `$XDG_CACHE_HOME`). Claude Code runs in a temporary folder outside the vault and may only read files there, unless your own Claude Code settings allow more; all notes and PDFs are written by the plugin itself.
 - **No telemetry, no ads.**
 
 ## Lizenz
