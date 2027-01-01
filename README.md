@@ -141,7 +141,7 @@ Danach in Obsidian **Study Desk** aktivieren bzw. nach einem Update `Strg+R` dr�
 
 1. **Claude verbinden**, auf einem von zwei Wegen:
    - **Claude Code (lokal):** einmal im Terminal `claude` starten und anmelden, falls noch nicht geschehen.
-   - **API-Key:** in der [Anthropic Console](https://platform.claude.com/) einen Key erstellen. Dann in Obsidian unter Einstellungen → **Study Desk** → **Claude-Verbindung** „API-Key“ wählen, den Key hinterlegen und auf **Testen** klicken. Abgerechnet wird pro Anfrage, getrennt vom Claude-Abo. Setze in der Console am besten ein Ausgabenlimit.
+   - **API-Key:** in der [Anthropic Console](https://platform.claude.com/) einen Key erstellen. Dann in Obsidian unter Einstellungen → **Study Desk** → **Claude-Verbindung** „API-Key“ wählen, den Key hinterlegen und auf **Testen** klicken. Abgerechnet wird pro Anfrage, getrennt vom Claude-Abo. Setze in der Console am besten ein Ausgabenlimit. Pro Anfrage dürfen die Dateien zusammen höchstens ca. 23 MB gross sein, bei grösseren Dokumenten wählst du einzelne Seiten.
 2. **Einstellungen prüfen:** Einstellungen → **Study Desk**. Dort steht, ob LibreOffice und Claude Code gefunden wurden. Sonst trägst du den Pfad von Hand ein. Hier wählst du auch Standard-Modell, Komplexität und deinen Namen für die PDFs.
 3. **Ausprobieren:** eine `.docx`- oder `.xlsx`-Datei in den Vault legen und anklicken. Sie öffnet sich direkt in Obsidian. Dann auf **Aufgaben lösen** oder **Ausschnitt** klicken.
 
